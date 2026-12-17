@@ -1,21 +1,211 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { NavBar, type Tab } from './src/components/NavBar';
-import { initFeedback } from './src/feedback';
+import { feedback, initFeedback } from './src/feedback';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
+import {
+  AccountsScreen,
+  BillsScreen,
+  BudgetsScreen,
+  GoalsScreen,
+  HistoryScreen,
+  ReportsScreen,
+} from './src/screens/MoreScreens';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { StatisticsScreen } from './src/screens/StatisticsScreen';
 import { UdhaarScreen } from './src/screens/UdhaarScreen';
-import { HisabProvider } from './src/store';
+import { HisabProvider, useHisab, type Transaction } from './src/store';
 import { colors } from './src/theme';
 
-export default function App() {
-  const [tab, setTab] = useState<Tab>('home');
-  const [adding, setAdding] = useState(false);
+type SubScreen =
+  | 'accounts'
+  | 'budgets'
+  | 'bills'
+  | 'goals'
+  | 'history'
+  | 'reports'
+  | null;
 
+function LockScreen({ pin, onUnlock }: { pin: string; onUnlock: () => void }) {
+  const [entered, setEntered] = useState('');
+  const [error, setError] = useState(false);
+
+  const press = (key: string) => {
+    feedback.keypad();
+    if (key === 'back') {
+      setEntered((prev) => prev.slice(0, -1));
+      setError(false);
+      return;
+    }
+    const next = (entered + key).slice(0, 4);
+    setEntered(next);
+    if (next.length === 4) {
+      if (next === pin) {
+        feedback.success();
+        onUnlock();
+      } else {
+        setError(true);
+        setTimeout(() => setEntered(''), 350);
+      }
+    }
+  };
+
+  return (
+    <View style={styles.lock}>
+      <View style={styles.lockIcon}>
+        <Ionicons name="lock-closed" size={26} color={colors.lime} />
+      </View>
+      <Text style={styles.lockTitle}>Hisab is locked</Text>
+      <Text style={styles.lockSub}>
+        {error ? 'Wrong PIN, try again' : 'Enter your 4-digit PIN'}
+      </Text>
+      <View style={styles.dots}>
+        {[0, 1, 2, 3].map((i) => (
+          <View
+            key={i}
+            style={[
+              styles.dot,
+              entered.length > i && styles.dotOn,
+              error && styles.dotError,
+            ]}
+          />
+        ))}
+      </View>
+      <View style={styles.lockPad}>
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'back'].map(
+          (key, i) =>
+            key === '' ? (
+              <View key={i} style={styles.lockKey} />
+            ) : (
+              <Pressable
+                key={i}
+                style={styles.lockKey}
+                onPress={() => press(key)}
+                accessibilityLabel={key === 'back' ? 'Delete' : key}
+              >
+                {key === 'back' ? (
+                  <Ionicons
+                    name="backspace-outline"
+                    size={24}
+                    color={colors.ink}
+                  />
+                ) : (
+                  <Text style={styles.lockKeyText}>{key}</Text>
+                )}
+              </Pressable>
+            ),
+        )}
+      </View>
+    </View>
+  );
+}
+
+function Shell() {
+  const { data, loaded } = useHisab();
+  const [tab, setTab] = useState<Tab>('home');
+  const [sub, setSub] = useState<SubScreen>(null);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
+
+  const navigate = (screen: string) => {
+    if (
+      screen === 'accounts' ||
+      screen === 'budgets' ||
+      screen === 'bills' ||
+      screen === 'goals' ||
+      screen === 'history' ||
+      screen === 'reports'
+    ) {
+      setSub(screen);
+    } else if (screen === 'stats') {
+      setSub(null);
+      setTab('stats');
+    } else if (screen === 'udhaar') {
+      setSub(null);
+      setTab('udhaar');
+    } else if (screen === 'profile') {
+      setSub(null);
+      setTab('profile');
+    } else {
+      setSub(null);
+      setTab('home');
+    }
+  };
+
+  if (loaded && data.settings.pin && !unlocked) {
+    return (
+      <LockScreen pin={data.settings.pin} onUnlock={() => setUnlocked(true)} />
+    );
+  }
+
+  const closeAdd = () => {
+    setAdding(false);
+    setEditing(null);
+  };
+
+  return (
+    <>
+      <View style={styles.body}>
+        {adding || editing ? (
+          <AddExpenseScreen
+            initial={editing}
+            onClose={closeAdd}
+            onSaved={() => {
+              const wasEditing = !!editing;
+              closeAdd();
+              if (!wasEditing) {
+                setSub(null);
+                setTab('home');
+              }
+            }}
+          />
+        ) : sub === 'accounts' ? (
+          <AccountsScreen onBack={() => setSub(null)} />
+        ) : sub === 'budgets' ? (
+          <BudgetsScreen onBack={() => setSub(null)} />
+        ) : sub === 'bills' ? (
+          <BillsScreen onBack={() => setSub(null)} />
+        ) : sub === 'goals' ? (
+          <GoalsScreen onBack={() => setSub(null)} />
+        ) : sub === 'history' ? (
+          <HistoryScreen
+            onBack={() => setSub(null)}
+            onEditTransaction={(tx) => setEditing(tx)}
+          />
+        ) : sub === 'reports' ? (
+          <ReportsScreen onBack={() => setSub(null)} />
+        ) : tab === 'home' ? (
+          <DashboardScreen onNavigate={navigate} onAdd={() => setAdding(true)} />
+        ) : tab === 'stats' ? (
+          <StatisticsScreen onNavigate={navigate} />
+        ) : tab === 'udhaar' ? (
+          <UdhaarScreen onNavigate={navigate} />
+        ) : (
+          <ProfileScreen onNavigate={navigate} />
+        )}
+      </View>
+      <NavBar
+        active={tab}
+        onTab={(next) => {
+          closeAdd();
+          setSub(null);
+          setTab(next);
+        }}
+        onAdd={() => {
+          setEditing(null);
+          setAdding(true);
+        }}
+      />
+    </>
+  );
+}
+
+export default function App() {
   useEffect(() => {
     initFeedback().catch(() => undefined);
   }, []);
@@ -25,33 +215,7 @@ export default function App() {
       <HisabProvider>
         <SafeAreaView style={styles.root} edges={['top']}>
           <StatusBar style="dark" />
-          <View style={styles.body}>
-            {adding ? (
-              <AddExpenseScreen
-                onClose={() => setAdding(false)}
-                onSaved={() => {
-                  setAdding(false);
-                  setTab('home');
-                }}
-              />
-            ) : tab === 'home' ? (
-              <DashboardScreen />
-            ) : tab === 'stats' ? (
-              <StatisticsScreen />
-            ) : tab === 'udhaar' ? (
-              <UdhaarScreen />
-            ) : (
-              <ProfileScreen />
-            )}
-          </View>
-          <NavBar
-            active={tab}
-            onTab={(next) => {
-              setAdding(false);
-              setTab(next);
-            }}
-            onAdd={() => setAdding(true)}
-          />
+          <Shell />
         </SafeAreaView>
       </HisabProvider>
     </SafeAreaProvider>
@@ -61,4 +225,50 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   body: { flex: 1 },
+  lock: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+    backgroundColor: colors.bg,
+  },
+  lockIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  lockTitle: { fontSize: 21, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
+  lockSub: { fontSize: 13, fontWeight: '600', color: colors.muted, marginTop: 6 },
+  dots: { flexDirection: 'row', gap: 14, marginVertical: 28 },
+  dot: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: colors.inactive,
+  },
+  dotOn: { backgroundColor: colors.ink, borderColor: colors.ink },
+  dotError: { backgroundColor: colors.red, borderColor: colors.red },
+  lockPad: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 12,
+    maxWidth: 280,
+  },
+  lockKey: {
+    width: 76,
+    height: 60,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lockKeyText: { fontSize: 24, fontWeight: '700', color: colors.text },
 });

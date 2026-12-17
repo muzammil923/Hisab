@@ -2,10 +2,13 @@
 
 **Hisab-kitab, bina notebook ke.**
 
-Expense + Udhaar + Pending Income tracker for Indian freelancers and
-connectors. React Native (Expo, TypeScript), offline-first, no sign-up
-needed to start. Built point-to-point from the approved mockup
-(design lock: 18 Dec 2026).
+A one-place personal accounts app for Indian freelancers and connectors:
+accounts, transactions, budgets, bills, udhaar, pending income, savings
+goals, statistics and reports — all offline-first, no sign-up needed.
+React Native (Expo, TypeScript), iOS + Android + web preview. Built
+point-to-point from the approved mockup (design lock: 18 Dec 2026).
+
+**Live preview:** https://hisab-muzamuzammil43-5957s-projects.vercel.app
 
 ## Run it
 
@@ -14,39 +17,58 @@ npm install
 npx expo start
 ```
 
-Then scan the QR code with **Expo Go** on your phone (iPhone 13 is the
-reference viewport, 390×844), or press `a` / `i` for an emulator/simulator.
+Scan the QR code with **Expo Go** on your phone (iPhone 13 is the
+reference viewport, 390×844), press `a` / `i` for an emulator/simulator,
+or `w` for web. Binary assets (sounds + icons) are generated on
+`npm install` via `scripts/generate-assets.js`, so the repo stays
+text-only.
 
-## Screens
+## Features — everything works, all persisted on device
 
-- **Dashboard** — ink hero card with lime 68% budget ring, blue
-  "This Week" and lavender "Money Saved" tiles (no icons, sparklines),
-  white Hisab AI card, bright green Weekly Overview chart.
-- **Statistics** — Week/Month/Year segmented control, ink Total
-  Spending card, category split bar + rows.
-- **Add Expense** — functional keypad, category chips, voice-note row.
-  Saving persists to AsyncStorage and updates dashboard totals.
-- **Udhaar** — They owe me / I owe, pending list, pending client
-  income card, WhatsApp reminders.
-- **Profile** — account card, settings, Sound & Haptics toggle,
-  OneGuy promo card.
+- **Dashboard** — ink hero card with lime budget ring computed from your
+  real monthly budget, blue "This Week" and lavender "Money Saved" tiles
+  (no icons, sparklines from real daily data), Hisab AI insight computed
+  from your top spending category, bright green Weekly Overview chart
+  from real daily spending, accounts summary, quick actions, upcoming
+  bills, recent transactions.
+- **Accounts & wallets** — Cash, Bank, UPI, Card with live balances
+  derived from transactions; add/edit/delete accounts; transfer money
+  between accounts.
+- **Transactions** — income, expense and transfer with category,
+  account, date, note and payment mode; edit/delete from History;
+  search + filter by type, category, account and month.
+- **Categories** — presets plus your own custom categories, created
+  right from the Add screen.
+- **Budgets** — overall monthly budget + per-category budgets with
+  progress bars and over-budget states; the dashboard ring and
+  safe-to-spend-per-day come from these.
+- **Bills & recurring** — rent, EMI, SIP, subscriptions and recurring
+  income with due dates; mark paid/received to create the transaction
+  and roll the due date forward.
+- **Udhaar** — they owe me / I owe, add people, partial payments,
+  settle, payment history, one-tap WhatsApp reminders. Pending client
+  income with due dates; mark received to book the income.
+- **Savings goals** — targets, add money, progress tracking.
+- **Statistics** — week/month/year from real data, income vs expense,
+  category split, top spending.
+- **Reports & export** — monthly summary, CSV export (month or all),
+  JSON backup export and restore-by-paste import.
+- **Add screen** — expense/income/transfer modes, functional keypad,
+  category chips, account picker, date shortcuts, note with voice
+  input on web (SpeechRecognition, English/Malayalam) and typed note
+  everywhere else.
+- **Profile & settings** — edit name, English/മലയാളം key labels,
+  4-digit PIN app lock, reminders toggle, Sound & Haptics toggle,
+  premium plan toggle, reset data, OneGuy promo.
+- **Haptics & premium sounds** — every interaction has tasteful
+  feedback (`src/feedback.ts`): light impact + soft tap on tabs,
+  selection tick on chips, medium pulse + open chime on Add, keypad
+  ticks, success chime on save. Generated `.wav` sounds via
+  `expo-audio`, respecting silent mode; toggle in Profile.
 
-## Haptics & premium sounds
-
-Every interaction has tasteful feedback, centralised in
-`src/feedback.ts`:
-
-- Nav tab taps: light impact haptic + very soft tap sound
-- Category chips / segmented controls: selection haptic + toggle sound
-- Centre Add button: medium impact + soft open chime
-- Keypad: light haptic + very soft tick
-- Save Expense: success notification haptic + success chime
-
-Sounds are small generated `.wav` files in `assets/sounds/` (soft sine
-envelopes — premium, not gamey) played via `expo-audio`, respecting the
-platform silent-mode defaults. Turn everything off anytime with the
-**Sound & Haptics** toggle in Profile; the choice is persisted in
-AsyncStorage.
+All data lives in AsyncStorage on the device (`hisab.data.v2`), seeded
+with sample data matching the approved mockup (today ₹320, week ₹3,240,
+balance ₹18,450). Amounts use Indian formatting (₹1,23,456).
 
 ## Design lock
 
@@ -57,6 +79,8 @@ AsyncStorage.
   active icon, outline grey inactive, centre green gradient circle
   with sparkle sitting **level** with the other icons (not popped up).
   Distinct icons: Home / Stats / Add / Udhaar (wallet) / Profile.
+  Extra features (Accounts, Budgets, Bills, Goals, History, Reports)
+  open from Dashboard quick actions and the Profile menu.
 
 ## Widgets (approved, native build later)
 
@@ -65,26 +89,20 @@ Lavender Udhaar Pending, Green Budget, White Budget — are specced in
 [docs/WIDGETS.md](docs/WIDGETS.md), including deep links
 (`hisab://add`, `hisab://voice`, `hisab://udhaar`). They need native
 WidgetKit (iOS) + AppWidget (Android) code via an EAS/native build;
-they do not run in Expo Go, so they are not in this MVP.
+they do not run in Expo Go.
 
 ## Tech
 
 - Expo SDK 58, React Native, TypeScript (strict)
 - State: React context store (`src/store.tsx`) + AsyncStorage
-  persistence, seeded with the mockup numbers (today ₹320)
+  persistence; every figure on every screen is computed from the
+  stored transactions/accounts
 - `react-native-svg` for budget ring, sparklines, bar charts
-- `expo-haptics` + `expo-audio` for feedback
+- `expo-haptics` + `expo-audio` for feedback, `expo-sharing` +
+  `expo-file-system` for native export (web download fallback)
 
 ## Roadmap
 
-- **Home-screen widgets** (Android AppWidget + iOS WidgetKit via Expo
-  config plugins): today/month/udhaar totals with + Expense / + Udhaar /
-  Voice deep links. Widgets need a native development build
-  (`npx expo run:android` / EAS Build) — they do not run in Expo Go.
-- Voice note entry (Malayalam/English speech-to-text)
-- Android GPay/PhonePe notification auto-popup; iOS share-sheet OCR
-- Supabase sync/backup, family shared hisab, PDF/Excel export
-  (Premium ₹499/year)
-
-> Binary assets (sounds + icons) are generated on `npm install` via
-> `scripts/generate-assets.js`, so the repo stays text-only.
+- Home-screen widgets (native build), Android GPay/PhonePe
+  notification auto-popup, iOS share-sheet OCR
+- Native speech-to-text, Supabase sync/backup, family shared hisab

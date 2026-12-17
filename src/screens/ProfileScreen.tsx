@@ -1,32 +1,159 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  Alert,
+  Linking,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
+import {
+  ChipRow,
+  Field,
+  MenuRow,
+  PrimaryButton,
+  SectionTitle,
+  SheetModal,
+  confirmAction,
+  type IconName,
+} from '../components/forms';
 import { ScreenHeader } from '../components/ui';
 import {
+  feedback,
   initFeedback,
   isFeedbackEnabled,
   setFeedbackEnabled,
 } from '../feedback';
+import { useHisab } from '../store';
 import { colors } from '../theme';
 
-const rows = [
-  { label: 'Premium', value: '₹499/year', icon: 'card-outline' as const, bg: colors.lime, fg: colors.ink },
-  { label: 'Export hisab', value: 'PDF / Excel', icon: 'download-outline' as const, bg: colors.lavender, fg: colors.ink },
-  { label: 'App lock', value: 'Face ID', icon: 'lock-closed-outline' as const, bg: colors.ink, fg: colors.lime },
-  { label: 'Language', value: 'English', icon: 'globe-outline' as const, bg: colors.blue, fg: '#FFFFFF' },
-  { label: 'Reminders', value: 'On', icon: 'notifications-outline' as const, bg: '#EEEEF2', fg: colors.ink },
-];
+const ONEGUY_URL = 'https://www.oneguy.in/for-connectors';
 
-export function ProfileScreen() {
+function SwitchRow({
+  icon,
+  iconBg,
+  iconFg,
+  label,
+  value,
+  onValueChange,
+  last,
+}: {
+  icon: IconName;
+  iconBg: string;
+  iconFg: string;
+  label: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  last?: boolean;
+}) {
+  return (
+    <View style={[styles.switchRow, last && styles.switchRowLast]}>
+      <View style={[styles.rowIcon, { backgroundColor: iconBg }]}>
+        <Ionicons name={icon} size={16} color={iconFg} />
+      </View>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ false: '#D8D7DE', true: colors.ink }}
+        thumbColor={value ? colors.lime : '#FFFFFF'}
+        style={styles.switch}
+      />
+    </View>
+  );
+}
+
+export function ProfileScreen({
+  onNavigate,
+}: {
+  onNavigate: (screen: string) => void;
+}) {
+  const { data, updateSettings, resetData } = useHisab();
+  const settings = data.settings;
+
   const [feedbackOn, setFeedbackOn] = useState(isFeedbackEnabled());
+  const [premiumOpen, setPremiumOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [nameInput, setNameInput] = useState('');
+  const [languageOpen, setLanguageOpen] = useState(false);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinInput, setPinInput] = useState('');
 
   useEffect(() => {
     initFeedback().then(setFeedbackOn).catch(() => undefined);
   }, []);
 
+  const name = settings.name?.trim() || 'Hisab user';
+  const initial = name.charAt(0).toUpperCase();
+  const languageLabel = settings.language === 'ml' ? 'മലയാളം' : 'English';
+
   const toggleFeedback = (value: boolean) => {
     setFeedbackOn(value);
     void setFeedbackEnabled(value);
+  };
+
+  const activatePremium = () => {
+    updateSettings({ premium: true });
+    feedback.success();
+    setPremiumOpen(false);
+    Alert.alert('Premium active', 'Welcome to Hisab Premium.');
+  };
+
+  const cancelPremium = () => {
+    confirmAction(
+      'Cancel Premium?',
+      'You will move back to the Free plan. Your hisab data stays as it is.',
+      () => {
+        updateSettings({ premium: false });
+        feedback.success();
+        setPremiumOpen(false);
+      },
+    );
+  };
+
+  const saveName = () => {
+    if (!nameInput.trim()) {
+      Alert.alert('Name needed', 'Enter your name first.');
+      return;
+    }
+    updateSettings({ name: nameInput.trim() });
+    feedback.success();
+    setNameOpen(false);
+  };
+
+  const savePin = () => {
+    if (!/^\d{4}$/.test(pinInput.trim())) {
+      Alert.alert('Check PIN', 'Enter exactly 4 digits.');
+      return;
+    }
+    updateSettings({ pin: pinInput.trim() });
+    feedback.success();
+    setPinInput('');
+    setPinOpen(false);
+    Alert.alert('App lock on', 'Hisab will ask for this PIN when it opens.');
+  };
+
+  const removePin = () => {
+    confirmAction(
+      'Remove app lock?',
+      'Hisab will open without a PIN.',
+      () => {
+        updateSettings({ pin: null });
+        feedback.success();
+        setPinInput('');
+        setPinOpen(false);
+      },
+    );
+  };
+
+  const openOneGuy = () => {
+    feedback.select();
+    Linking.openURL(ONEGUY_URL).catch(() => {
+      Alert.alert('Could not open', 'Visit oneguy.in/for-connectors in your browser.');
+    });
   };
 
   return (
@@ -39,40 +166,176 @@ export function ProfileScreen() {
 
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>M</Text>
+          <Text style={styles.avatarText}>{initial}</Text>
         </View>
-        <View>
-          <Text style={styles.name}>Muzammil</Text>
-          <Text style={styles.plan}>Free plan · Bengaluru</Text>
+        <View style={styles.profileText}>
+          <Text style={styles.name} numberOfLines={1}>
+            {name}
+          </Text>
+          <Text style={styles.plan}>
+            {settings.premium ? 'Premium plan' : 'Free plan'} · Bengaluru
+          </Text>
         </View>
-        <View style={styles.premiumPill}>
-          <Text style={styles.premiumText}>Go Premium</Text>
-        </View>
+        <Pressable
+          style={styles.premiumPill}
+          onPress={() => {
+            feedback.select();
+            setPremiumOpen(true);
+          }}
+        >
+          <Text style={styles.premiumText}>
+            {settings.premium ? 'Premium' : 'Go Premium'}
+          </Text>
+        </Pressable>
       </View>
 
+      <SectionTitle title="Your hisab" />
       <View style={styles.group}>
-        {rows.map((row) => (
-          <View key={row.label} style={styles.row}>
-            <View style={[styles.rowIcon, { backgroundColor: row.bg }]}>
-              <Ionicons name={row.icon} size={16} color={row.fg} />
-            </View>
-            <Text style={styles.rowLabel}>{row.label}</Text>
-            <Text style={styles.rowValue}>{row.value} ›</Text>
-          </View>
-        ))}
-        <View style={[styles.row, styles.rowLast]}>
-          <View style={[styles.rowIcon, { backgroundColor: colors.lime }]}>
-            <Ionicons name="volume-high-outline" size={16} color={colors.ink} />
-          </View>
-          <Text style={styles.rowLabel}>Sound & Haptics</Text>
-          <Switch
-            value={feedbackOn}
-            onValueChange={toggleFeedback}
-            trackColor={{ false: '#D8D7DE', true: colors.ink }}
-            thumbColor={feedbackOn ? colors.lime : '#FFFFFF'}
-            style={styles.switch}
-          />
-        </View>
+        <MenuRow
+          icon="wallet-outline"
+          iconBg={colors.lavender}
+          iconFg={colors.ink}
+          label="Accounts"
+          value={`${data.accounts.length}`}
+          onPress={() => onNavigate('accounts')}
+        />
+        <MenuRow
+          icon="pie-chart-outline"
+          iconBg={colors.lime}
+          iconFg={colors.ink}
+          label="Budgets"
+          onPress={() => onNavigate('budgets')}
+        />
+        <MenuRow
+          icon="receipt-outline"
+          iconBg={colors.blue}
+          iconFg="#FFFFFF"
+          label="Bills & Recurring"
+          value={`${data.bills.filter((b) => b.active).length} active`}
+          onPress={() => onNavigate('bills')}
+        />
+        <MenuRow
+          icon="flag-outline"
+          iconBg={colors.ink}
+          iconFg={colors.lime}
+          label="Goals"
+          value={`${data.goals.length}`}
+          onPress={() => onNavigate('goals')}
+        />
+        <MenuRow
+          icon="time-outline"
+          iconBg="#EEEEF2"
+          iconFg={colors.ink}
+          label="History"
+          onPress={() => onNavigate('history')}
+        />
+        <MenuRow
+          icon="bar-chart-outline"
+          iconBg={colors.lavender}
+          iconFg={colors.ink}
+          label="Reports"
+          onPress={() => onNavigate('reports')}
+          last
+        />
+      </View>
+
+      <SectionTitle title="Settings" />
+      <View style={styles.group}>
+        <MenuRow
+          icon="person-outline"
+          iconBg={colors.lavender}
+          iconFg={colors.ink}
+          label="Edit name"
+          value={name}
+          onPress={() => {
+            setNameInput(settings.name ?? '');
+            setNameOpen(true);
+          }}
+        />
+        <MenuRow
+          icon="card-outline"
+          iconBg={colors.lime}
+          iconFg={colors.ink}
+          label="Premium"
+          value={settings.premium ? 'Active' : '₹499/year'}
+          onPress={() => setPremiumOpen(true)}
+        />
+        <MenuRow
+          icon="globe-outline"
+          iconBg={colors.blue}
+          iconFg="#FFFFFF"
+          label="Language"
+          value={languageLabel}
+          onPress={() => setLanguageOpen(true)}
+        />
+        <MenuRow
+          icon="lock-closed-outline"
+          iconBg={colors.ink}
+          iconFg={colors.lime}
+          label="App lock"
+          value={settings.pin ? 'PIN set' : 'Off'}
+          onPress={() => {
+            setPinInput('');
+            setPinOpen(true);
+          }}
+        />
+        <SwitchRow
+          icon="notifications-outline"
+          iconBg="#EEEEF2"
+          iconFg={colors.ink}
+          label="Reminders"
+          value={!!settings.reminders}
+          onValueChange={(value) => {
+            feedback.toggle();
+            updateSettings({ reminders: value });
+          }}
+        />
+        <SwitchRow
+          icon="volume-high-outline"
+          iconBg={colors.lime}
+          iconFg={colors.ink}
+          label="Sound & Haptics"
+          value={feedbackOn}
+          onValueChange={toggleFeedback}
+          last
+        />
+      </View>
+
+      <SectionTitle title="Data" />
+      <View style={styles.group}>
+        <MenuRow
+          icon="download-outline"
+          iconBg={colors.lavender}
+          iconFg={colors.ink}
+          label="Export hisab"
+          value="CSV"
+          onPress={() => onNavigate('reports')}
+        />
+        <MenuRow
+          icon="cloud-upload-outline"
+          iconBg={colors.blue}
+          iconFg="#FFFFFF"
+          label="Backup & restore"
+          value="JSON"
+          onPress={() => onNavigate('reports')}
+        />
+        <MenuRow
+          icon="trash-outline"
+          iconBg="rgba(224,49,49,0.12)"
+          iconFg={colors.red}
+          label="Reset data"
+          onPress={() =>
+            confirmAction(
+              'Reset all data?',
+              'This clears your hisab on this device and restores the starter data. Export a backup first if you need one.',
+              () => {
+                resetData();
+                feedback.success();
+              },
+            )
+          }
+          last
+        />
       </View>
 
       <View style={styles.promoCard}>
@@ -80,25 +343,119 @@ export function ProfileScreen() {
         <Text style={styles.promoTitle}>
           Introduce a client.{'\n'}We deliver. You earn.
         </Text>
-        <View style={styles.joinPill}>
+        <Pressable style={styles.joinPill} onPress={openOneGuy}>
           <Text style={styles.joinText}>Join free</Text>
-        </View>
+          <Ionicons name="arrow-forward" size={13} color={colors.ink} />
+        </Pressable>
       </View>
+
+      {/* Premium */}
+      <SheetModal
+        visible={premiumOpen}
+        title={settings.premium ? 'Hisab Premium' : 'Go Premium'}
+        onClose={() => setPremiumOpen(false)}
+      >
+        <Text style={styles.modalText}>
+          {settings.premium
+            ? 'Premium is active on this device. You can move back to the Free plan anytime — your data stays.'
+            : 'Hisab Premium is ₹499/year: unlimited exports, backup & restore, app lock and priority features as they launch.'}
+        </Text>
+        {settings.premium ? (
+          <PrimaryButton
+            label="Cancel Premium"
+            onPress={cancelPremium}
+            tone="ink"
+          />
+        ) : (
+          <PrimaryButton
+            label="Activate Premium · ₹499/year"
+            onPress={activatePremium}
+            tone="ink"
+          />
+        )}
+      </SheetModal>
+
+      {/* Edit name */}
+      <SheetModal
+        visible={nameOpen}
+        title="Edit name"
+        onClose={() => setNameOpen(false)}
+      >
+        <Field
+          label="Your name"
+          value={nameInput}
+          onChangeText={setNameInput}
+          placeholder="e.g. Muzammil"
+        />
+        <PrimaryButton label="Save name" onPress={saveName} tone="ink" />
+      </SheetModal>
+
+      {/* Language */}
+      <SheetModal
+        visible={languageOpen}
+        title="Language"
+        onClose={() => setLanguageOpen(false)}
+      >
+        <ChipRow
+          options={[
+            { label: 'English', value: 'en' as const },
+            { label: 'മലയാളം', value: 'ml' as const },
+          ]}
+          value={settings.language === 'ml' ? 'ml' : 'en'}
+          onChange={(value) => {
+            updateSettings({ language: value });
+            feedback.success();
+            setLanguageOpen(false);
+          }}
+        />
+      </SheetModal>
+
+      {/* App lock PIN */}
+      <SheetModal
+        visible={pinOpen}
+        title="App lock"
+        onClose={() => setPinOpen(false)}
+      >
+        <Text style={styles.modalText}>
+          {settings.pin
+            ? 'A PIN is set. Enter a new 4-digit PIN to change it, or remove the lock below.'
+            : 'Set a 4-digit PIN. Hisab will ask for it every time the app opens.'}
+        </Text>
+        <Field
+          label={settings.pin ? 'New 4-digit PIN' : '4-digit PIN'}
+          value={pinInput}
+          onChangeText={(text) => setPinInput(text.replace(/[^0-9]/g, '').slice(0, 4))}
+          placeholder="••••"
+          keyboardType="number-pad"
+          secureTextEntry
+        />
+        <PrimaryButton
+          label={settings.pin ? 'Change PIN' : 'Set PIN'}
+          onPress={savePin}
+          tone="ink"
+        />
+        {settings.pin ? (
+          <Pressable style={styles.removeBtn} onPress={removePin}>
+            <Ionicons name="lock-open-outline" size={16} color={colors.red} />
+            <Text style={styles.removeBtnText}>Remove PIN</Text>
+          </Pressable>
+        ) : null}
+      </SheetModal>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 28 },
   profileCard: {
     backgroundColor: colors.blue,
-    borderRadius: 22,
+    borderRadius: 24,
     padding: 16,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 13,
-    marginBottom: 11,
+    marginBottom: 14,
   },
   avatar: {
     width: 52,
@@ -109,13 +466,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { color: colors.blue, fontWeight: '800', fontSize: 19 },
+  profileText: { flex: 1 },
   name: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
-  plan: { color: 'rgba(255,255,255,0.78)', fontWeight: '600', fontSize: 12, marginTop: 2 },
+  plan: {
+    color: 'rgba(255,255,255,0.82)',
+    fontWeight: '600',
+    fontSize: 12,
+    marginTop: 2,
+  },
   premiumPill: {
-    marginLeft: 'auto',
     backgroundColor: colors.lime,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
+    paddingVertical: 7,
+    paddingHorizontal: 12,
     borderRadius: 999,
   },
   premiumText: { color: colors.ink, fontSize: 11, fontWeight: '800' },
@@ -123,42 +485,40 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: colors.border,
-    borderRadius: 20,
+    borderRadius: 24,
     overflow: 'hidden',
-    marginBottom: 11,
+    marginBottom: 14,
   },
-  row: {
+  switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
     paddingVertical: 12,
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: 'rgba(23,22,27,0.07)',
+    borderBottomColor: colors.border,
   },
-  rowLast: { borderBottomWidth: 0 },
+  switchRowLast: { borderBottomWidth: 0 },
   rowIcon: {
-    width: 31,
-    height: 31,
-    borderRadius: 10,
+    width: 34,
+    height: 34,
+    borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rowLabel: { fontSize: 13, fontWeight: '600', color: colors.text },
-  rowValue: {
-    marginLeft: 'auto',
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.faint,
-  },
+  rowLabel: { fontSize: 14, fontWeight: '600', color: colors.text },
   switch: { marginLeft: 'auto' },
   promoCard: {
     backgroundColor: colors.ink,
-    borderRadius: 22,
+    borderRadius: 24,
     padding: 16,
     marginBottom: 11,
   },
-  promoLabel: { fontSize: 11, fontWeight: '700', color: 'rgba(255,255,255,0.62)' },
+  promoLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.62)',
+  },
   promoTitle: {
     color: '#FFFFFF',
     fontSize: 15,
@@ -167,12 +527,31 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   joinPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     alignSelf: 'flex-start',
     backgroundColor: colors.lime,
-    paddingVertical: 7,
-    paddingHorizontal: 12,
+    paddingVertical: 8,
+    paddingHorizontal: 13,
     borderRadius: 999,
     marginTop: 11,
   },
   joinText: { color: colors.ink, fontSize: 11, fontWeight: '800' },
+  modalText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.muted,
+    lineHeight: 19,
+    marginBottom: 14,
+  },
+  removeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 13,
+    marginTop: 4,
+  },
+  removeBtnText: { fontSize: 13, fontWeight: '800', color: colors.red },
 });

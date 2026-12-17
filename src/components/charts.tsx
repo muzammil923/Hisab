@@ -3,8 +3,12 @@ import { Text, View } from 'react-native';
 import Svg, { Circle, Defs, Line, Pattern, Polyline, Rect } from 'react-native-svg';
 import { colors } from '../theme';
 
+const clamp = (n: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo));
+
 /** Lime budget ring (68% OF BUDGET) for the dashboard hero card. */
 export function BudgetRing({ percent = 68 }: { percent?: number }) {
+  const pct = clamp(Math.round(percent), 0, 100);
   const r = 38;
   const circumference = 2 * Math.PI * r;
   return (
@@ -27,7 +31,7 @@ export function BudgetRing({ percent = 68 }: { percent?: number }) {
           strokeWidth={10}
           strokeLinecap="round"
           strokeDasharray={circumference}
-          strokeDashoffset={circumference * (1 - percent / 100)}
+          strokeDashoffset={circumference * (1 - pct / 100)}
           rotation={-90}
           origin="46,46"
         />
@@ -44,7 +48,7 @@ export function BudgetRing({ percent = 68 }: { percent?: number }) {
         }}
       >
         <Text style={{ color: '#FFF', fontSize: 16, fontWeight: '800' }}>
-          {percent}%
+          {pct}%
         </Text>
         <Text
           style={{
@@ -75,11 +79,17 @@ export function Sparkline({
 }) {
   const w = 120;
   const h = 32;
-  const max = Math.max(...points);
-  const min = Math.min(...points);
-  const coords = points.map((p, i) => {
-    const x = (i / (points.length - 1)) * w;
-    const y = h - 4 - ((p - min) / Math.max(1, max - min)) * (h - 10);
+  const safe = (points ?? []).map((p) => (Number.isFinite(p) ? p : 0));
+  // Fewer than 2 points: draw a flat line across the tile.
+  const pts = safe.length >= 2 ? safe : [safe[0] ?? 0, safe[0] ?? 0];
+  const max = Math.max(...pts);
+  const min = Math.min(...pts);
+  const range = max - min;
+  const coords = pts.map((p, i) => {
+    const x = (i / (pts.length - 1)) * w;
+    // All-equal points sit mid-height instead of collapsing to the floor.
+    const y =
+      range <= 0 ? h / 2 : h - 4 - ((p - min) / range) * (h - 10);
     return [x, y] as const;
   });
   const line = coords.map(([x, y]) => `${x},${y}`).join(' ');
@@ -96,18 +106,55 @@ export function Sparkline({
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <Circle cx={lastX - 2} cy={lastY} r={3.4} fill={dot} />
+      <Circle cx={Math.max(3.4, lastX - 2)} cy={lastY} r={3.4} fill={dot} />
     </Svg>
   );
 }
 
-/** Weekly Overview bars (Mon–Sun), tallest bar hatched. */
-export function WeekBars() {
-  const heights = [38, 56, 74, 92, 64, 82, 48];
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DEFAULT_HEIGHTS = [38, 56, 74, 92, 64, 82, 48];
+const DEFAULT_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+/**
+ * Weekly Overview bars, tallest bar hatched, second-tallest white,
+ * the rest translucent. Pass real `values` (any length, typically 7)
+ * and matching `labels`; heights scale to the max value with an 8% floor.
+ * With no props it renders the original mockup bars.
+ */
+export function WeekBars({
+  values,
+  labels,
+}: {
+  values?: number[];
+  labels?: string[];
+} = {}) {
+  const hasValues = Array.isArray(values) && values.length > 0;
+  const vals =
+    Array.isArray(values) && values.length > 0
+      ? values.map((v) => Math.max(0, Number.isFinite(v) ? v : 0))
+      : DEFAULT_HEIGHTS;
+  const days =
+    labels && labels.length === vals.length
+      ? labels
+      : hasValues
+        ? vals.map((_, i) => DEFAULT_DAYS[i % 7])
+        : DEFAULT_DAYS;
+
+  const max = Math.max(...vals, 0);
+  const heights = vals.map((v) =>
+    max > 0 ? Math.max(8, (v / max) * 100) : 8,
+  );
+  // Rank bars: tallest hatched, second white, rest translucent.
+  const order = vals
+    .map((v, i) => ({ v, i }))
+    .sort((a, b) => b.v - a.v)
+    .map((o) => o.i);
+  const tallest = order[0];
+  const second = order[1];
+
   const w = 320;
   const h = 64;
-  const barW = (w - 6 * 8) / 7;
+  const gap = 8;
+  const barW = (w - (vals.length - 1) * gap) / vals.length;
   return (
     <View>
       <Svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`}>
@@ -126,15 +173,19 @@ export function WeekBars() {
         {heights.map((pct, i) => {
           const barH = (pct / 100) * h;
           const fill =
-            i === 3 ? 'url(#hatch)' : i === 2 ? '#FFFFFF' : 'rgba(255,255,255,0.5)';
+            i === tallest
+              ? 'url(#hatch)'
+              : i === second
+                ? '#FFFFFF'
+                : 'rgba(255,255,255,0.5)';
           return (
             <Rect
-              key={days[i]}
-              x={i * (barW + 8)}
+              key={`${days[i]}-${i}`}
+              x={i * (barW + gap)}
               y={h - barH}
               width={barW}
               height={barH}
-              rx={7}
+              rx={Math.min(7, barW / 2)}
               fill={fill}
             />
           );
@@ -147,10 +198,16 @@ export function WeekBars() {
           marginTop: 7,
         }}
       >
-        {days.map((d) => (
+        {days.map((d, i) => (
           <Text
-            key={d}
-            style={{ fontSize: 10, fontWeight: '800', color: '#1D3D0D' }}
+            key={`${d}-${i}`}
+            style={{
+              fontSize: 10,
+              fontWeight: '800',
+              color: '#1D3D0D',
+              width: `${100 / days.length}%`,
+              textAlign: 'center',
+            }}
           >
             {d}
           </Text>
