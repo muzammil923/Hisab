@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.DS_Store
+.env*.local
+
+# Generated binary assets (scripts/generate-assets.js, runs on postinstall)
+assets/*.png
+assets/sounds/*.wav
