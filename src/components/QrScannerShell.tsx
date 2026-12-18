@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { feedback } from '../feedback';
 import { colors } from '../theme';
 import { parseUpiPayload } from '../upi';
@@ -41,6 +41,8 @@ export function QrScannerShell({
   const [error, setError] = useState('');
   const [torchOn, setTorchOn] = useState(false);
   const [torchSupported, setTorchSupported] = useState(false);
+  const [showTips, setShowTips] = useState(false);
+  const scanAnim = useRef(new Animated.Value(0)).current;
   const doneRef = useRef(false);
   const torchToggleRef = useRef<((on: boolean) => void) | null>(null);
 
@@ -64,12 +66,34 @@ export function QrScannerShell({
   );
 
   useEffect(() => {
-    if (visible) {
-      doneRef.current = false;
-      setError('');
-      setTorchOn(false);
-    }
-  }, [visible]);
+    if (!visible) return undefined;
+    doneRef.current = false;
+    setError('');
+    setTorchOn(false);
+    setShowTips(false);
+    const tipTimer = setTimeout(() => setShowTips(true), 8000);
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(scanAnim, {
+          toValue: 1,
+          duration: 1400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+        Animated.timing(scanAnim, {
+          toValue: 0,
+          duration: 1400,
+          easing: Easing.inOut(Easing.ease),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    anim.start();
+    return () => {
+      clearTimeout(tipTimer);
+      anim.stop();
+    };
+  }, [visible, scanAnim]);
 
   const onTorchReady = useCallback(
     (supported: boolean, toggle?: ((on: boolean) => void) | null) => {
@@ -96,7 +120,29 @@ export function QrScannerShell({
             <View style={[styles.corner, styles.cornerTR]} />
             <View style={[styles.corner, styles.cornerBL]} />
             <View style={[styles.corner, styles.cornerBR]} />
+            <Animated.View
+              style={[
+                styles.scanLine,
+                {
+                  transform: [
+                    {
+                      translateY: scanAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [14, 232],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            />
           </View>
+          <Text style={styles.hint}>Point at a UPI QR code</Text>
+          {showTips && !error ? (
+            <Text style={styles.tips}>
+              Not scanning? Move a little closer, keep the QR flat and
+              well lit, or use Scan from photo below.
+            </Text>
+          ) : null}
         </View>
         <View style={styles.topBar}>
           <Pressable
@@ -206,6 +252,32 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   frame: { width: 252, height: 252 },
+  scanLine: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    top: 0,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.lime,
+    opacity: 0.9,
+  },
+  hint: {
+    marginTop: 20,
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    textAlign: 'center',
+  },
+  tips: {
+    marginTop: 8,
+    paddingHorizontal: 36,
+    fontSize: 12.5,
+    fontWeight: '600',
+    lineHeight: 17,
+    color: 'rgba(255,255,255,0.85)',
+    textAlign: 'center',
+  },
   corner: { position: 'absolute', width: 44, height: 44, borderColor: colors.lime },
   cornerTL: { top: 0, left: 0, borderTopWidth: 5, borderLeftWidth: 5, borderTopLeftRadius: 26 },
   cornerTR: { top: 0, right: 0, borderTopWidth: 5, borderRightWidth: 5, borderTopRightRadius: 26 },
