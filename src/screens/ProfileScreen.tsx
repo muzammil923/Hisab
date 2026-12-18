@@ -22,7 +22,12 @@ import {
   type IconName,
 } from '../components/forms';
 import { Mascot } from '../components/Mascot';
-import { HISU_SHARE_TEXT, HISU_TAGLINE } from '../hisu';
+import {
+  HISU_SHARE_TEXT,
+  HISU_TAGLINE,
+  MONEY_PROBLEM_OPTIONS,
+  moneyProblemLabel,
+} from '../hisu';
 import { ScreenHeader } from '../components/ui';
 import {
   feedback,
@@ -31,7 +36,7 @@ import {
   setFeedbackEnabled,
 } from '../feedback';
 import { useHisab } from '../store';
-import { colors } from '../theme';
+import { colors, formatINR } from '../theme';
 import { isValidUpiId } from '../upi';
 
 const ONEGUY_URL = 'https://www.oneguy.in/for-connectors';
@@ -72,8 +77,10 @@ function SwitchRow({
 
 export function ProfileScreen({
   onNavigate,
+  onRedoSetup,
 }: {
   onNavigate: (screen: string) => void;
+  onRedoSetup?: () => void;
 }) {
   const { data, updateSettings, resetData } = useHisab();
   const settings = data.settings;
@@ -87,6 +94,9 @@ export function ProfileScreen({
   const [pinInput, setPinInput] = useState('');
   const [upiOpen, setUpiOpen] = useState(false);
   const [upiInput, setUpiInput] = useState('');
+  const [problemOpen, setProblemOpen] = useState(false);
+  const [incomeOpen, setIncomeOpen] = useState(false);
+  const [incomeInput, setIncomeInput] = useState('');
 
   useEffect(() => {
     initFeedback().then(setFeedbackOn).catch(() => undefined);
@@ -255,6 +265,48 @@ export function ProfileScreen({
           iconFg={colors.ink}
           label="Reports"
           onPress={() => onNavigate('reports')}
+          last
+        />
+      </View>
+
+      <SectionTitle title="Your setup" />
+      <View style={styles.group}>
+        <MenuRow
+          icon="heart-outline"
+          iconBg={colors.lime}
+          iconFg={colors.ink}
+          label="Money headache"
+          value={moneyProblemLabel(settings.moneyProblem)}
+          onPress={() => setProblemOpen(true)}
+        />
+        <MenuRow
+          icon="wallet-outline"
+          iconBg={colors.lavender}
+          iconFg={colors.ink}
+          label="Monthly income"
+          value={
+            settings.incomeVaries
+              ? 'Varies'
+              : settings.monthlyIncome
+                ? formatINR(settings.monthlyIncome)
+                : 'Not set'
+          }
+          onPress={() => {
+            setIncomeInput(
+              settings.monthlyIncome ? String(settings.monthlyIncome) : '',
+            );
+            setIncomeOpen(true);
+          }}
+        />
+        <MenuRow
+          icon="refresh-outline"
+          iconBg={colors.paleBlue}
+          iconFg={colors.ink}
+          label="Redo setup with Hisu"
+          onPress={() => {
+            feedback.select();
+            onRedoSetup?.();
+          }}
           last
         />
       </View>
@@ -513,6 +565,76 @@ export function ProfileScreen({
           </Pressable>
         ) : null}
       </SheetModal>
+      {/* Money headache */}
+      <SheetModal
+        visible={problemOpen}
+        title="Money headache"
+        onClose={() => setProblemOpen(false)}
+      >
+        <Text style={styles.modalText}>
+          Hisu watches this one closely and personalises your tips.
+        </Text>
+        {MONEY_PROBLEM_OPTIONS.map((opt) => (
+          <MenuRow
+            key={opt.value}
+            icon={opt.icon as never}
+            iconBg={
+              settings.moneyProblem === opt.value ? colors.lime : colors.paleLavender
+            }
+            iconFg={colors.ink}
+            label={opt.label}
+            value={settings.moneyProblem === opt.value ? 'Selected' : undefined}
+            onPress={() => {
+              updateSettings({ moneyProblem: opt.value });
+              feedback.success();
+              setProblemOpen(false);
+            }}
+          />
+        ))}
+      </SheetModal>
+
+      {/* Monthly income */}
+      <SheetModal
+        visible={incomeOpen}
+        title="Monthly income"
+        onClose={() => setIncomeOpen(false)}
+      >
+        <Text style={styles.modalText}>
+          A planning figure for budget tips and safe-to-spend. It is
+          never counted as money received, so recording real income
+          will not double-count.
+        </Text>
+        <Field
+          label="Monthly income (₹)"
+          value={incomeInput}
+          onChangeText={(t) => setIncomeInput(t.replace(/[^0-9]/g, ''))}
+          placeholder="50000"
+          keyboardType="number-pad"
+        />
+        <PrimaryButton
+          label="Save income"
+          tone="ink"
+          disabled={!(Number(incomeInput) > 0)}
+          onPress={() => {
+            updateSettings({
+              monthlyIncome: Number(incomeInput),
+              incomeVaries: undefined,
+            });
+            feedback.success();
+            setIncomeOpen(false);
+          }}
+        />
+        <Pressable
+          style={styles.removeBtn}
+          onPress={() => {
+            updateSettings({ monthlyIncome: undefined, incomeVaries: true });
+            feedback.success();
+            setIncomeOpen(false);
+          }}
+        >
+          <Text style={styles.variesText}>My income varies</Text>
+        </Pressable>
+      </SheetModal>
     </ScrollView>
   );
 }
@@ -633,4 +755,5 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   removeBtnText: { fontSize: 13, fontWeight: '800', color: colors.red },
+  variesText: { fontSize: 13, fontWeight: '800', color: colors.blue },
 });

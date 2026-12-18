@@ -1,13 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Sparkline } from '../components/charts';
 import { MenuRow, SectionTitle, SheetModal } from '../components/forms';
 import { Mascot } from '../components/Mascot';
@@ -26,7 +19,6 @@ import {
   useHisab,
 } from '../store';
 import { colors, formatINR } from '../theme';
-import { isValidUpiId } from '../upi';
 
 /**
  * Dashboard — point-to-point to Muzammil's mockup (18 Dec 2026):
@@ -55,7 +47,7 @@ export function DashboardScreen({
   onNavigate: (screen: string) => void;
   onAdd: () => void;
 }) {
-  const { data, updateSettings } = useHisab();
+  const { data, setBudget } = useHisab();
   const { settings } = data;
   const today = todayISO();
   const now = parseISO(today);
@@ -93,23 +85,6 @@ export function DashboardScreen({
     'Udhaar noted is udhaar half-collected.',
   ];
 
-  /* First-run setup lives inside the Meet Hisu card */
-  const [setupName, setSetupName] = useState('');
-  const [setupUpi, setSetupUpi] = useState('');
-  const showSetup =
-    !settings.name?.trim() && !settings.ownUpiId && !settings.setupDismissed;
-  const saveSetup = () => {
-    const name = setupName.trim();
-    const upi = setupUpi.trim().toLowerCase();
-    if (!name && !isValidUpiId(upi)) return;
-    updateSettings({
-      ...(name ? { name } : {}),
-      ...(isValidUpiId(upi) ? { ownUpiId: upi } : {}),
-      setupDismissed: true,
-    });
-    feedback.success();
-  };
-
   const hasAlert =
     data.bills.some((b) => b.active && b.nextDue <= daysAgoISO(-3)) ||
     data.pendingIncome.some((p) => !p.received && p.dueDate < today);
@@ -138,6 +113,16 @@ export function DashboardScreen({
     if (t.type === 'expense') weekdayExpense[d] += t.amount;
   });
   const flowMax = Math.max(...weekdayIncome, ...weekdayExpense, 1);
+
+  /* Onboarding income plan (planning figure, never a transaction) */
+  const monthlyIncome = settings.monthlyIncome ?? 0;
+  const monthSpent = sumType(monthTx, 'expense');
+  const overallBudget =
+    data.budgets.find((b) => b.categoryId === null)?.amount ?? 0;
+  const planBase = overallBudget > 0 ? overallBudget : monthlyIncome;
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const daysLeft = Math.max(1, daysInMonth - now.getDate() + 1);
+  const safePerDay = Math.max(0, (planBase - monthSpent) / daysLeft);
 
   const quickActions = [
     { label: 'Add', icon: 'add', bg: colors.lime, fg: colors.ink, action: () => { feedback.addOpen(); onAdd(); } },
@@ -192,11 +177,8 @@ export function DashboardScreen({
         <View style={styles.meetText}>
           <Text style={styles.meetTitle}>Meet Hisu</Text>
           <Text style={styles.meetSub}>
-            {showSetup
-              ? 'Your money buddy is here to help.'
-              : sayHiLines[tipIndex % sayHiLines.length]}
+            {sayHiLines[tipIndex % sayHiLines.length]}
           </Text>
-          {!showSetup ? (
             <Pressable
               style={styles.sayHi}
               onPress={() => {
@@ -207,59 +189,11 @@ export function DashboardScreen({
               <Text style={styles.sayHiText}>Say Hi</Text>
               <Ionicons name="arrow-forward" size={12} color={colors.lime} />
             </Pressable>
-          ) : null}
         </View>
         <View style={styles.meetMascot}>
           <Mascot size={92} expression={tip.expression} />
         </View>
       </View>
-
-      {showSetup ? (
-        <View style={styles.setupCard}>
-          <Text style={styles.setupTitle}>Make Hisab yours</Text>
-          <Text style={styles.setupSub}>
-            Your name and UPI ID stay on this phone. No account needed.
-          </Text>
-          <TextInput
-            style={styles.setupInput}
-            value={setupName}
-            onChangeText={setSetupName}
-            placeholder="Your name"
-            placeholderTextColor={colors.faint}
-          />
-          <TextInput
-            style={styles.setupInput}
-            value={setupUpi}
-            onChangeText={(t) => setSetupUpi(t.trim())}
-            placeholder="Your UPI ID (optional)"
-            placeholderTextColor={colors.faint}
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <View style={styles.setupRow}>
-            <Pressable
-              style={[
-                styles.setupBtn,
-                !setupName.trim() &&
-                  !isValidUpiId(setupUpi.trim()) &&
-                  styles.setupBtnDisabled,
-              ]}
-              onPress={saveSetup}
-            >
-              <Text style={styles.setupBtnText}>Save</Text>
-            </Pressable>
-            <Pressable
-              style={styles.skipBtn}
-              onPress={() => {
-                feedback.select();
-                updateSettings({ setupDismissed: true });
-              }}
-            >
-              <Text style={styles.skipText}>Skip</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
 
       {/* Total Balance */}
       <View style={styles.balanceCard}>
@@ -319,6 +253,37 @@ export function DashboardScreen({
           </View>
         </View>
       </View>
+
+      {monthlyIncome > 0 ? (
+        <View style={styles.planStrip}>
+          <Mascot size={34} expression={monthSpent > monthlyIncome ? 'worried' : 'coin'} />
+          <View style={styles.planText}>
+            <Text style={styles.planTitle}>
+              {formatINR(monthSpent)} of {formatINR(monthlyIncome)} income spent
+            </Text>
+            <Text style={styles.planSub}>
+              {monthSpent > monthlyIncome
+                ? 'Over monthly income — Hisu is worried'
+                : `Safe to spend ${formatINR(Math.round(safePerDay))}/day`}
+            </Text>
+          </View>
+          {overallBudget <= 0 ? (
+            <Pressable
+              style={styles.planBtn}
+              onPress={() => {
+                setBudget(null, monthlyIncome);
+                feedback.success();
+              }}
+            >
+              <Text style={styles.planBtnText}>Set budget</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={styles.planBtn} onPress={() => go('budgets')}>
+              <Text style={styles.planBtnText}>Budget</Text>
+            </Pressable>
+          )}
+        </View>
+      ) : null}
 
       {/* Quick actions */}
       <View style={styles.quickRow}>
@@ -519,32 +484,9 @@ const styles = StyleSheet.create({
   },
   sayHiText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
   meetMascot: { transform: [{ rotate: '-5deg' }] },
-  setupCard: {
-    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border,
-    borderRadius: 24, padding: 16, marginBottom: 12,
-  },
-  setupTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
-  setupSub: { fontSize: 12, fontWeight: '500', color: colors.muted, marginTop: 4, marginBottom: 12 },
-  setupInput: {
-    borderWidth: 1, borderColor: colors.border, borderRadius: 14,
-    paddingVertical: 11, paddingHorizontal: 13, fontSize: 16,
-    fontWeight: '600', color: colors.text, marginBottom: 9, backgroundColor: colors.bg,
-  },
-  setupRow: { flexDirection: 'row', gap: 9, marginTop: 2 },
-  setupBtn: {
-    flex: 1, backgroundColor: colors.ink, borderRadius: 999,
-    paddingVertical: 11, alignItems: 'center',
-  },
-  setupBtnDisabled: { opacity: 0.35 },
-  setupBtnText: { color: colors.lime, fontSize: 13, fontWeight: '800' },
-  skipBtn: {
-    borderRadius: 999, paddingVertical: 11, paddingHorizontal: 18,
-    backgroundColor: '#EEEEF2', alignItems: 'center',
-  },
-  skipText: { fontSize: 13, fontWeight: '800', color: colors.muted },
   balanceCard: {
     backgroundColor: colors.ink, borderRadius: 24, padding: 18,
-    overflow: 'hidden', marginBottom: 16,
+    overflow: 'hidden', marginBottom: 12,
   },
   balanceOrb: {
     position: 'absolute', right: -40, bottom: -70, width: 170, height: 170,
@@ -568,6 +510,19 @@ const styles = StyleSheet.create({
   },
   balancePct: { fontSize: 12, fontWeight: '800', color: colors.lime },
   spark: { width: 118, height: 34 },
+  planStrip: {
+    flexDirection: 'row', alignItems: 'center', gap: 11,
+    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border,
+    borderRadius: 20, paddingVertical: 11, paddingHorizontal: 13, marginBottom: 16,
+  },
+  planText: { flex: 1, minWidth: 0 },
+  planTitle: { fontSize: 13, fontWeight: '800', color: colors.text },
+  planSub: { fontSize: 11.5, fontWeight: '600', color: colors.muted, marginTop: 2 },
+  planBtn: {
+    backgroundColor: colors.ink, borderRadius: 999,
+    paddingVertical: 8, paddingHorizontal: 13,
+  },
+  planBtnText: { color: colors.lime, fontSize: 11.5, fontWeight: '800' },
   quickRow: {
     flexDirection: 'row', justifyContent: 'space-around', marginBottom: 8,
   },

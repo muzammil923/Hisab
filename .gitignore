@@ -13,3 +13,5 @@ assets/*.png
 deploy-web/
 
 dist-ios/
+
+dist-ios/

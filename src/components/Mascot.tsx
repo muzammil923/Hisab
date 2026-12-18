@@ -15,7 +15,8 @@ export type HisuExpression =
   | 'celebrating'
   | 'worried'
   | 'sleeping'
-  | 'thinking';
+  | 'thinking'
+  | 'coin';
 
 const INK = '#050505';
 const STROKE = 5.7;
@@ -77,6 +78,31 @@ function Face({ expression }: { expression: HisuExpression }) {
           <Path d="M80 14 V10 M70 18 L67.5 15 M90 18 L92.5 15" stroke={INK} strokeWidth={2.6} strokeLinecap="round" />
         </>
       );
+    case 'coin':
+      return (
+        <>
+          <Circle cx={35} cy={34} r={6.2} fill={INK} />
+          <Path
+            d="M54 36 Q62 29 70 36"
+            stroke={INK}
+            strokeWidth={STROKE}
+            strokeLinecap="round"
+            fill="none"
+          />
+          <Path
+            d="M31 48 C36 56 44 58.5 51 55.5 C58.5 52.5 63 46.5 60.5 41.5 C58.5 38 54.5 39 53 45"
+            stroke={INK}
+            strokeWidth={STROKE}
+            strokeLinecap="butt"
+            strokeLinejoin="round"
+            fill="none"
+          />
+          <Circle cx={50} cy={76} r={20} fill="#FFC93C" stroke="#E8A90C" strokeWidth={3} />
+          <SvgText x={50} y={84} fontSize={23} fontWeight="800" fill={INK} textAnchor="middle">
+            ₹
+          </SvgText>
+        </>
+      );
     case 'happy':
     default:
       return (
@@ -101,6 +127,7 @@ export function Mascot({
   round = false,
   expression = 'happy',
   arms = false,
+  tint = colors.lime,
 }: {
   size?: number;
   /** Mockup Hisu is a rounded square; round only for tiny avatars. */
@@ -108,6 +135,8 @@ export function Mascot({
   expression?: HisuExpression;
   /** Full character with arms + feet, for celebration moments. */
   arms?: boolean;
+  /** Face fill; onboarding mockup uses a more saturated lime. */
+  tint?: string;
 }) {
   if (arms) {
     const w = size * 1.35;
@@ -117,11 +146,11 @@ export function Mascot({
         accessibilityLabel={`Hisu, Hisab's mascot, ${expression}`}
       >
         <Svg width={w} height={size * 1.18} viewBox="-18 -4 136 118">
-          <Path d="M14 58 Q-6 44 -10 26 Q-2 20 6 30 Q14 42 20 50 Z" fill={colors.lime} />
-          <Path d="M86 58 Q106 44 110 26 Q102 20 94 30 Q86 42 80 50 Z" fill={colors.lime} />
+          <Path d="M14 58 Q-6 44 -10 26 Q-2 20 6 30 Q14 42 20 50 Z" fill={tint} />
+          <Path d="M86 58 Q106 44 110 26 Q102 20 94 30 Q86 42 80 50 Z" fill={tint} />
           <Rect x={30} y={98} width={13} height={13} rx={5} fill={INK} />
           <Rect x={58} y={98} width={13} height={13} rx={5} fill={INK} />
-          <Rect x={8} y={6} width={84} height={94} rx={26} fill={colors.lime} />
+          <Rect x={8} y={6} width={84} height={94} rx={26} fill={tint} />
           <Face expression={expression} />
         </Svg>
       </View>
@@ -133,7 +162,7 @@ export function Mascot({
         width: size,
         height: size,
         borderRadius: round ? size / 2 : size * 0.3,
-        backgroundColor: colors.lime,
+        backgroundColor: tint,
         overflow: 'hidden',
       }}
       accessibilityLabel={`Hisu, Hisab's mascot, ${expression}`}

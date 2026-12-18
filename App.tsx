@@ -9,6 +9,7 @@ import { HISU_TAGLINE } from './src/hisu';
 import { feedback, initFeedback } from './src/feedback';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
+import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import {
   AccountsScreen,
   BillsScreen,
@@ -117,6 +118,7 @@ function Shell() {
   const [payRequest, setPayRequest] = useState<UpiPayRequest | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [unlocked, setUnlocked] = useState(false);
+  const [redoSetup, setRedoSetup] = useState(false);
 
   const startPay = (request: UpiPayRequest) => {
     setAdding(false);
@@ -169,6 +171,22 @@ function Shell() {
   if (data.settings.pin && !unlocked) {
     return (
       <LockScreen pin={data.settings.pin} onUnlock={() => setUnlocked(true)} />
+    );
+  }
+
+  // First run: welcome → money headache → monthly income, Hisu on
+  // every screen. Existing users are marked onboarded on load, so
+  // they never see this unless they tap Redo setup in Profile.
+  if (!data.settings.onboarded || redoSetup) {
+    return (
+      <OnboardingScreen
+        onDone={() => {
+          const wasRedo = redoSetup;
+          setRedoSetup(false);
+          setSub(null);
+          setTab(wasRedo ? 'profile' : 'home');
+        }}
+      />
     );
   }
 
@@ -225,7 +243,7 @@ function Shell() {
         ) : tab === 'udhaar' ? (
           <UdhaarScreen onNavigate={navigate} onPayUpi={startPay} />
         ) : (
-          <ProfileScreen onNavigate={navigate} />
+          <ProfileScreen onNavigate={navigate} onRedoSetup={() => setRedoSetup(true)} />
         )}
       </View>
       <NavBar

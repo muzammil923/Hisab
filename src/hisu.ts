@@ -7,6 +7,7 @@ import {
   todayISO,
   udhaarRemaining,
   type HisabData,
+  type MoneyProblem,
 } from './store';
 import { formatINR } from './theme';
 
@@ -22,6 +23,50 @@ export const HISAB_PREVIEW_URL =
 export const HISU_SHARE_TEXT =
   `Meet Hisu — he keeps my hisab. Expenses, udhaar, pending client ` +
   `income and UPI payments, all in one place. Try Hisab free: ${HISAB_PREVIEW_URL}`;
+
+export interface MoneyProblemOption {
+  value: MoneyProblem;
+  label: string;
+  sub: string;
+  icon: string;
+}
+
+/** Onboarding "biggest money headache" choices. */
+export const MONEY_PROBLEM_OPTIONS: MoneyProblemOption[] = [
+  {
+    value: 'forgetSpending',
+    label: 'I forget where money goes',
+    sub: 'Small spends, big mystery at month-end',
+    icon: 'help-circle-outline',
+  },
+  {
+    value: 'udhaarForgotten',
+    label: 'Udhaar gets forgotten',
+    sub: 'Who owes whom, and since when?',
+    icon: 'people-outline',
+  },
+  {
+    value: 'clientPayments',
+    label: 'Client payments stay pending',
+    sub: 'Work done, payment still coming',
+    icon: 'briefcase-outline',
+  },
+  {
+    value: 'budgetBreaks',
+    label: 'Month-end budget breaks',
+    sub: 'Salary in, salary gone too fast',
+    icon: 'pie-chart-outline',
+  },
+  {
+    value: 'billsSurprise',
+    label: 'Bills surprise me',
+    sub: 'Due dates sneak up every month',
+    icon: 'receipt-outline',
+  },
+];
+
+export const moneyProblemLabel = (problem?: MoneyProblem): string =>
+  MONEY_PROBLEM_OPTIONS.find((o) => o.value === problem)?.label ?? 'Not set';
 
 export interface HisuTip {
   expression: HisuExpression;
@@ -144,8 +189,82 @@ export function hisuTip(data: HisabData): HisuTip {
   }
 
   const loggedToday = data.transactions.some((t) => t.date === today);
-  if (loggedToday) {
+  if (loggedToday && !data.settings.moneyProblem && !data.settings.monthlyIncome) {
     return { expression: 'happy', line: "Today's hisab is noted. Relax." };
+  }
+
+  // Personalised from onboarding: monthly income + money headache.
+  // monthlyIncome is a planning figure only, never a transaction.
+  const income = data.settings.monthlyIncome ?? 0;
+  if (income > 0 && monthSpent > income) {
+    return {
+      expression: 'worried',
+      line: `Spent ${formatINR(monthSpent - income)} more than your monthly income. Hisu is worried.`,
+    };
+  }
+  if (income > 0 && monthSpent > income * 0.8) {
+    return {
+      expression: 'worried',
+      line: `${Math.round((monthSpent / income) * 100)}% of monthly income spent. Easy now.`,
+    };
+  }
+
+  const problem = data.settings.moneyProblem;
+  if (problem === 'udhaarForgotten') {
+    const open = data.udhaar.filter(
+      (u) => !u.settled && udhaarRemaining(u) > 0,
+    );
+    const total = open.reduce((sum, u) => sum + udhaarRemaining(u), 0);
+    return {
+      expression: 'happy',
+      line:
+        total > 0
+          ? `${formatINR(total)} udhaar open. Hisu is watching every rupee.`
+          : 'No udhaar forgotten on Hisu\'s watch.',
+    };
+  }
+  if (problem === 'clientPayments') {
+    const pending = data.pendingIncome.filter((p) => !p.received);
+    const total = pending.reduce((sum, p) => sum + p.amount, 0);
+    return {
+      expression: total > 0 ? 'thinking' : 'happy',
+      line:
+        total > 0
+          ? `${formatINR(total)} client money pending. Chase it with Hisu.`
+          : 'Add pending client payments, Hisu will chase the dates.',
+    };
+  }
+  if (problem === 'billsSurprise') {
+    const next = data.bills
+      .filter((b) => b.active && b.kind === 'bill')
+      .sort((a, b) => a.nextDue.localeCompare(b.nextDue))[0];
+    return {
+      expression: 'thinking',
+      line: next
+        ? `Next bill: ${next.name}, ${formatINR(next.amount)}. No surprises.`
+        : 'Add your bills once. Hisu remembers every due date.',
+    };
+  }
+  if (problem === 'budgetBreaks' && income > 0) {
+    const left = Math.max(0, income - monthSpent);
+    return {
+      expression: 'happy',
+      line: `${formatINR(left)} of monthly income left. Month-end, handled.`,
+    };
+  }
+  if (problem === 'forgetSpending') {
+    return {
+      expression: 'happy',
+      line: loggedToday
+        ? 'Every rupee noted today. Mystery solved.'
+        : 'Log today\'s spends in 5 seconds. Hisu remembers.',
+    };
+  }
+  if (income > 0 && monthSpent > 0) {
+    return {
+      expression: 'happy',
+      line: `${Math.round((monthSpent / income) * 100)}% of monthly income spent so far.`,
+    };
   }
 
   const dayIndex = Math.floor(Date.now() / 86400000);

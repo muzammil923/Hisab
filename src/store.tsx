@@ -27,6 +27,14 @@ export type TxType = 'expense' | 'income' | 'transfer';
 export type PaymentMode = 'UPI' | 'Cash' | 'Card' | 'Bank' | 'Other';
 export type Language = 'en' | 'ml';
 
+/** Biggest money-management headache, chosen in onboarding. */
+export type MoneyProblem =
+  | 'forgetSpending'
+  | 'udhaarForgotten'
+  | 'clientPayments'
+  | 'budgetBreaks'
+  | 'billsSurprise';
+
 export interface Account {
   id: string;
   name: string;
@@ -134,6 +142,18 @@ export interface Settings {
   lastAccountId?: string;
   /** First-run setup prompt (name + UPI ID) was dismissed. */
   setupDismissed?: boolean;
+  /** Onboarding (welcome → problem → income) completed. */
+  onboarded?: boolean;
+  /** Biggest money headache from onboarding; personalises Hisu. */
+  moneyProblem?: MoneyProblem;
+  /**
+   * Usual monthly income from onboarding — a planning figure only.
+   * Never counted as a transaction, so recording real income later
+   * cannot double-count it.
+   */
+  monthlyIncome?: number;
+  /** User said their income varies month to month. */
+  incomeVaries?: boolean;
 }
 
 /** A payee the user has paid via UPI before, for one-tap refill. */
@@ -365,6 +385,7 @@ export function cleanData(): HisabData {
       pin: null,
       reminders: true,
       premium: false,
+      onboarded: false,
     },
     recentPayees: [],
   };
@@ -385,6 +406,13 @@ const optStr = (v: unknown): string | undefined =>
 const ACCOUNT_TYPES: AccountType[] = ['Cash', 'Bank', 'UPI', 'Card'];
 const TX_TYPES: TxType[] = ['expense', 'income', 'transfer'];
 const PAYMENT_MODES: PaymentMode[] = ['UPI', 'Cash', 'Card', 'Bank', 'Other'];
+const MONEY_PROBLEMS: MoneyProblem[] = [
+  'forgetSpending',
+  'udhaarForgotten',
+  'clientPayments',
+  'budgetBreaks',
+  'billsSurprise',
+];
 
 /**
  * Validates an unknown value as HisabData, filling safe defaults for
@@ -628,6 +656,30 @@ function normalizeData(raw: unknown): HisabData | null {
         ? { lastAccountId: optStr(settings.lastAccountId) }
         : {}),
       ...(settings.setupDismissed === true ? { setupDismissed: true } : {}),
+      // Backward compatible: data saved before onboarding existed.
+      // Anyone who already uses Hisab (entries, name, UPI, dismissed
+      // setup, non-zero opening balance) is never forced through it;
+      // a truly fresh ₹0 start sees onboarding once.
+      onboarded:
+        settings.onboarded === true ||
+        (settings.onboarded === undefined &&
+          (normTransactions.length > 0 ||
+            normUdhaar.length > 0 ||
+            normBills.length > 0 ||
+            normPending.length > 0 ||
+            normGoals.length > 0 ||
+            normBudgets.length > 0 ||
+            !!optStr(settings.name) ||
+            !!optStr(settings.ownUpiId) ||
+            settings.setupDismissed === true ||
+            normAccounts.some((a) => a.openingBalance !== 0))),
+      ...(MONEY_PROBLEMS.includes(settings.moneyProblem as MoneyProblem)
+        ? { moneyProblem: settings.moneyProblem as MoneyProblem }
+        : {}),
+      ...(isNum(settings.monthlyIncome) && settings.monthlyIncome > 0
+        ? { monthlyIncome: settings.monthlyIncome }
+        : {}),
+      ...(settings.incomeVaries === true ? { incomeVaries: true } : {}),
     },
     recentPayees: Array.isArray(recentPayees)
       ? recentPayees

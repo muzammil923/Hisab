@@ -343,6 +343,18 @@ export function StatisticsScreen({
                 color={colors.blue}
               />
             </View>
+            {period === 'month' && (data.settings.monthlyIncome ?? 0) > 0 ? (
+              <View style={styles.planRow}>
+                <Text style={styles.planText}>
+                  Monthly income (planned) {formatINR(data.settings.monthlyIncome ?? 0)}
+                  {' · '}spent{' '}
+                  {Math.round(
+                    (totalSpending / (data.settings.monthlyIncome ?? 1)) * 100,
+                  )}
+                  % of it. Planning figure only, not counted above.
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.netRow}>
               <Text style={styles.flowLabel}>Net</Text>
               <View
@@ -519,6 +531,11 @@ const styles = StyleSheet.create({
   flowLabel: { fontSize: 13, fontWeight: '700', color: colors.text },
   flowAmount: { fontSize: 14, fontWeight: '800' },
   flowBar: { marginTop: 7, marginBottom: 8 },
+  planRow: {
+    backgroundColor: colors.paleLime, borderRadius: 14,
+    paddingVertical: 10, paddingHorizontal: 12, marginTop: 10,
+  },
+  planText: { fontSize: 12, fontWeight: '700', color: colors.ink, lineHeight: 17 },
   netRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

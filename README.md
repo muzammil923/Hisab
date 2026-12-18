@@ -40,6 +40,16 @@ text-only.
 
 ## Features — everything works, all persisted on device
 
+- **Onboarding (first run)** — pin-to-pin to the approved mockup:
+  Welcome ("Meet Hisu, Finance made friendly", Skip pill, feature
+  rows) → "What's your biggest money headache?" (5 option cards) →
+  "What's your monthly income?" (₹ amount card + 15k/25k/50k/1L
+  chips, Income varies / Skip) → "You're set!" summary card.
+  Hisu on every screen; answers stored on-device and personalise
+  Hisu's tips, the dashboard income-plan strip and statistics.
+  Monthly income is a planning figure only, never a transaction.
+  Existing users skip it; Profile → "Redo setup with Hisu" replays
+  it, and headache/income are editable in Profile → Your setup.
 - **Dashboard** — mockup layout: Namaste greeting, Meet Hisu card with
   a real-data tip, ink Total Balance card (eye toggle, real % this
   month, sparkline), Add/Send/Udhaar/More quick actions, Recent
