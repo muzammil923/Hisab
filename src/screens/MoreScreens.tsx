@@ -238,13 +238,23 @@ function Empty({
   icon,
   title,
   subtitle,
+  actionLabel,
+  onAction,
 }: {
   icon: string;
   title: string;
   subtitle: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   return (
-    <EmptyState icon={icon as IconName} title={title} subtitle={subtitle} />
+    <EmptyState
+      icon={icon as IconName}
+      title={title}
+      subtitle={subtitle}
+      actionLabel={actionLabel}
+      onAction={onAction}
+    />
   );
 }
 
@@ -465,6 +475,8 @@ export function AccountsScreen({ onBack }: ScreenProps) {
           icon="wallet-outline"
           title="No accounts yet"
           subtitle="Add your bank, cash or UPI account to start tracking balances."
+          actionLabel="Add account"
+          onAction={openAdd}
         />
       ) : (
         <View style={styles.group}>
@@ -1050,6 +1062,8 @@ export function BillsScreen({ onBack, onPayUpi }: ScreenProps) {
           icon="receipt-outline"
           title="No bills yet"
           subtitle="Add rent, subscriptions or regular income and Hisab will track due dates."
+          actionLabel="Add bill or income"
+          onAction={openAdd}
         />
       ) : (
         <>
@@ -1275,6 +1289,8 @@ export function GoalsScreen({ onBack }: ScreenProps) {
           icon="flag-outline"
           title="No goals yet"
           subtitle="Set a target — a new phone, a trip, an emergency fund — and track your progress."
+          actionLabel="Add goal"
+          onAction={openAdd}
         />
       ) : (
         goals.map((goal) => {
@@ -1586,7 +1602,22 @@ export function HistoryScreen({ onBack, onEditTransaction }: ScreenProps) {
         <Empty
           icon="time-outline"
           title="Nothing found"
-          subtitle="No transactions match these filters. Try clearing the search."
+          subtitle={
+            data.transactions.length === 0
+              ? 'No transactions yet. Add your first from the centre button.'
+              : 'No transactions match these filters. Try clearing the search.'
+          }
+          actionLabel={data.transactions.length === 0 ? undefined : 'Clear filters'}
+          onAction={
+            data.transactions.length === 0
+              ? undefined
+              : () => {
+                  setQuery('');
+                  setTypeFilter('all');
+                  setMonthFilter('all');
+                  setCategoryFilter('all');
+                }
+          }
         />
       ) : (
         grouped.map(({ day, txs, net }) => (

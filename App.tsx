@@ -151,7 +151,21 @@ function Shell() {
     }
   };
 
-  if (loaded && data.settings.pin && !unlocked) {
+  // Rehydrate from phone storage before rendering anything, so a
+  // refresh never flashes zeros or overwrites saved data.
+  if (!loaded) {
+    return (
+      <View style={styles.lock}>
+        <View style={styles.lockIcon}>
+          <Ionicons name="wallet" size={26} color={colors.lime} />
+        </View>
+        <Text style={styles.lockTitle}>Hisab</Text>
+        <Text style={styles.lockSub}>Loading your hisab…</Text>
+      </View>
+    );
+  }
+
+  if (data.settings.pin && !unlocked) {
     return (
       <LockScreen pin={data.settings.pin} onUnlock={() => setUnlocked(true)} />
     );

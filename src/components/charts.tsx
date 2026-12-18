@@ -6,8 +6,8 @@ import { colors } from '../theme';
 const clamp = (n: number, lo: number, hi: number) =>
   Math.min(hi, Math.max(lo, Number.isFinite(n) ? n : lo));
 
-/** Lime budget ring (68% OF BUDGET) for the dashboard hero card. */
-export function BudgetRing({ percent = 68 }: { percent?: number }) {
+/** Lime budget ring (% OF BUDGET) for the dashboard hero card. */
+export function BudgetRing({ percent = 0 }: { percent?: number }) {
   const pct = clamp(Math.round(percent), 0, 100);
   const r = 38;
   const circumference = 2 * Math.PI * r;

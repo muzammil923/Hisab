@@ -176,7 +176,7 @@ export function ProfileScreen({
             {name}
           </Text>
           <Text style={styles.plan}>
-            {settings.premium ? 'Premium plan' : 'Free plan'} · Bengaluru
+            {settings.premium ? 'Premium plan' : 'Free plan'} · On this phone
           </Text>
         </View>
         <Pressable
@@ -323,6 +323,13 @@ export function ProfileScreen({
       </View>
 
       <SectionTitle title="Data" />
+      <View style={styles.localCard}>
+        <Ionicons name="phone-portrait-outline" size={18} color={colors.ink} />
+        <Text style={styles.localText}>
+          Your data stays on this phone — no server, no account. Export a
+          backup below to keep a copy.
+        </Text>
+      </View>
       <View style={styles.group}>
         <MenuRow
           icon="download-outline"
@@ -348,7 +355,7 @@ export function ProfileScreen({
           onPress={() =>
             confirmAction(
               'Reset all data?',
-              'This clears your hisab on this device and restores the starter data. Export a backup first if you need one.',
+              'This clears everything on this phone and starts clean at ₹0. Export a backup first if you need one.',
               () => {
                 resetData();
                 feedback.success();
@@ -433,7 +440,7 @@ export function ProfileScreen({
           label="Your name"
           value={nameInput}
           onChangeText={setNameInput}
-          placeholder="e.g. Muzammil"
+          placeholder="Your name"
         />
         <PrimaryButton label="Save name" onPress={saveName} tone="ink" />
       </SheetModal>
@@ -556,6 +563,16 @@ const styles = StyleSheet.create({
   },
   rowLabel: { fontSize: 14, fontWeight: '600', color: colors.text },
   switch: { marginLeft: 'auto' },
+  localCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.lavender,
+    borderRadius: 20,
+    padding: 14,
+    marginBottom: 11,
+  },
+  localText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: colors.ink, lineHeight: 17 },
   promoCard: {
     backgroundColor: colors.ink,
     borderRadius: 24,

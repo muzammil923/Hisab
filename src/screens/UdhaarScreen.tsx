@@ -495,7 +495,9 @@ export function UdhaarScreen({
                 ? 'Nobody owes you right now'
                 : 'You owe nobody right now'
             }
-            subtitle="Tap + to add an udhaar entry."
+            subtitle="Add someone who owes you, or someone you owe."
+            actionLabel="Add udhaar"
+            onAction={() => setAddOpen(true)}
           />
         </View>
       )}
@@ -566,6 +568,11 @@ export function UdhaarScreen({
             icon="cash-outline"
             title="No pending client income"
             subtitle="Add money a client still has to pay you."
+            actionLabel="Add pending income"
+            onAction={() => {
+              setPendingError('');
+              setPendingAddOpen(true);
+            }}
           />
         </View>
       )}

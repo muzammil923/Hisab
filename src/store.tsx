@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import React, {
   createContext,
   useCallback,
@@ -14,10 +15,11 @@ import React, {
  *
  * Everything the app shows (balances, weekly/monthly totals, budgets,
  * udhaar, bills, goals) is derived from these records; there are no
- * hard-coded display numbers. The seed reproduces the approved mockup
- * figures from real transactions relative to today:
- *   today spent ₹320 · this week ₹3,240 · last week ₹2,880
- *   month spent ₹23,550 · month income ₹25,423 · balance ₹18,450
+ * hard-coded display numbers and no dummy/seed data. A fresh start is
+ * completely clean (₹0 everywhere) apart from preset categories and
+ * four ₹0 default accounts. All data is stored only on the user's
+ * phone via AsyncStorage (browser localStorage in the web preview) —
+ * no server, no account, no sign-up.
  */
 
 export type AccountType = 'Cash' | 'Bank' | 'UPI' | 'Card';
@@ -130,6 +132,8 @@ export interface Settings {
   ownUpiId?: string;
   /** Last account an entry was saved to; Add/Pay default to it silently. */
   lastAccountId?: string;
+  /** First-run setup prompt (name + UPI ID) was dismissed. */
+  setupDismissed?: boolean;
 }
 
 /** A payee the user has paid via UPI before, for one-tap refill. */
@@ -313,7 +317,7 @@ function paymentModeForAccount(
 }
 
 /* ------------------------------------------------------------------ */
-/* Seed data (approved mockup, from real transactions)                 */
+/* Preset categories + clean first-run state (no dummy data)          */
 /* ------------------------------------------------------------------ */
 
 const PALETTE = ['#3760F9', '#17161B', '#D2FC59', '#DAD9FB', '#65D91F'];
@@ -335,178 +339,28 @@ export const presetCategories: Category[] = [
   { id: 'other', name: 'Other', kind: 'both', icon: 'ellipsis-horizontal-circle-outline', color: '#17161B' },
 ];
 
-type SeedTx = [
-  daysAgo: number,
-  type: TxType,
-  amount: number,
-  categoryId: string,
-  accountId: string,
-  paymentMode: PaymentMode,
-  note?: string,
-];
-
-const SEED_TXS: SeedTx[] = [
-  // Today — ₹320 across 3 payments
-  [0, 'expense', 180, 'food', 'upi', 'UPI', 'Food delivery'],
-  [0, 'expense', 80, 'travel', 'cash', 'Cash', 'Auto'],
-  [0, 'expense', 60, 'shopping', 'upi', 'UPI'],
-  // Rest of this week (week total ₹3,240)
-  [2, 'expense', 1240, 'groceries', 'upi', 'UPI'],
-  [3, 'expense', 860, 'bills', 'bank', 'Bank', 'Electricity bill'],
-  [4, 'expense', 420, 'food', 'card', 'Card'],
-  [5, 'expense', 400, 'travel', 'upi', 'UPI', 'Fuel'],
-  [1, 'income', 5113, 'business', 'bank', 'Bank', 'Client payment'],
-  // Last week — ₹2,880
-  [8, 'expense', 1100, 'groceries', 'upi', 'UPI'],
-  [10, 'expense', 780, 'shopping', 'card', 'Card'],
-  [12, 'expense', 600, 'food', 'upi', 'UPI'],
-  [13, 'expense', 400, 'travel', 'cash', 'Cash'],
-  [9, 'income', 4458, 'business', 'bank', 'Bank', 'Client payment'],
-  // Earlier this month (month spent ₹23,550 · income ₹25,423)
-  [15, 'expense', 5400, 'rent', 'bank', 'Bank', 'House rent'],
-  [16, 'expense', 3900, 'groceries', 'bank', 'Bank'],
-  [16, 'expense', 1820, 'travel', 'card', 'Card'],
-  [16, 'income', 15852, 'salary', 'bank', 'Bank', 'Salary'],
-  [17, 'expense', 2310, 'food', 'card', 'Card'],
-  [17, 'expense', 2000, 'shopping', 'card', 'Card'],
-  [17, 'expense', 1200, 'health', 'upi', 'UPI'],
-  [17, 'expense', 800, 'entertainment', 'upi', 'UPI'],
-];
-
-export function seedData(): HisabData {
+/**
+ * Clean first-run state: zero dummy data. Only preset categories and
+ * four default accounts (Cash/UPI/Bank/Card) at ₹0 opening balance,
+ * all editable/deletable. No budget, no name, no UPI ID.
+ */
+export function cleanData(): HisabData {
   return {
     accounts: [
-      { id: 'cash', name: 'Cash', type: 'Cash', openingBalance: 2000, color: '#65D91F' },
-      { id: 'bank', name: 'Bank', type: 'Bank', openingBalance: 10000, color: '#3760F9' },
-      { id: 'upi', name: 'UPI', type: 'UPI', openingBalance: 3577, color: '#17161B' },
-      { id: 'card', name: 'Card', type: 'Card', openingBalance: 1000, color: '#DAD9FB' },
+      { id: 'cash', name: 'Cash', type: 'Cash', openingBalance: 0, color: '#65D91F' },
+      { id: 'upi', name: 'UPI', type: 'UPI', openingBalance: 0, color: '#17161B' },
+      { id: 'bank', name: 'Bank', type: 'Bank', openingBalance: 0, color: '#3760F9' },
+      { id: 'card', name: 'Card', type: 'Card', openingBalance: 0, color: '#DAD9FB' },
     ],
     categories: presetCategories.map((c) => ({ ...c })),
-    transactions: SEED_TXS.map(
-      ([daysAgo, type, amount, categoryId, accountId, paymentMode, note], i) => ({
-        id: `seed-tx-${i + 1}`,
-        type,
-        amount,
-        categoryId,
-        accountId,
-        date: daysAgoISO(daysAgo),
-        ...(note ? { note } : {}),
-        paymentMode,
-      }),
-    ).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)),
-    budgets: [
-      { id: 'budget-overall', categoryId: null, amount: 34600 },
-      { id: 'budget-food', categoryId: 'food', amount: 4000 },
-      { id: 'budget-groceries', categoryId: 'groceries', amount: 7000 },
-      { id: 'budget-travel', categoryId: 'travel', amount: 3000 },
-      { id: 'budget-shopping', categoryId: 'shopping', amount: 3500 },
-      { id: 'budget-bills', categoryId: 'bills', amount: 6000 },
-    ],
-    bills: [
-      {
-        id: 'bill-rent',
-        name: 'House rent',
-        amount: 5400,
-        kind: 'bill',
-        categoryId: 'rent',
-        accountId: 'bank',
-        frequency: 'monthly',
-        nextDue: daysAheadISO(5),
-        active: true,
-      },
-      {
-        id: 'bill-electricity',
-        name: 'Electricity',
-        amount: 860,
-        kind: 'bill',
-        categoryId: 'bills',
-        accountId: 'bank',
-        frequency: 'monthly',
-        nextDue: daysAheadISO(2),
-        active: true,
-      },
-      {
-        id: 'bill-sip',
-        name: 'SIP investment',
-        amount: 5000,
-        kind: 'bill',
-        categoryId: 'other',
-        accountId: 'bank',
-        frequency: 'monthly',
-        nextDue: daysAheadISO(7),
-        active: true,
-      },
-      {
-        id: 'bill-netflix',
-        name: 'Netflix',
-        amount: 649,
-        kind: 'bill',
-        categoryId: 'entertainment',
-        accountId: 'card',
-        frequency: 'monthly',
-        nextDue: daysAheadISO(9),
-        active: true,
-      },
-      {
-        id: 'bill-salary',
-        name: 'Salary',
-        amount: 45000,
-        kind: 'income',
-        categoryId: 'salary',
-        accountId: 'bank',
-        frequency: 'monthly',
-        nextDue: daysAheadISO(13),
-        active: true,
-      },
-    ],
-    udhaar: [
-      {
-        id: 'udhaar-ramesh',
-        name: 'Ramesh',
-        direction: 'theyOwe',
-        amount: 2000,
-        date: daysAgoISO(13),
-        note: 'Since 5 December',
-        payments: [],
-        settled: false,
-      },
-      {
-        id: 'udhaar-shop-credit',
-        name: 'Shop credit',
-        direction: 'theyOwe',
-        amount: 4200,
-        date: daysAgoISO(8),
-        note: 'Since 10 December',
-        payments: [],
-        settled: false,
-      },
-      {
-        id: 'udhaar-arun',
-        name: 'Arun',
-        direction: 'iOwe',
-        amount: 2000,
-        date: daysAgoISO(10),
-        note: 'Partial ₹500 received',
-        payments: [{ id: 'udhaar-arun-pay-1', amount: 500, date: daysAgoISO(4) }],
-        settled: false,
-      },
-    ],
-    pendingIncome: [
-      {
-        id: 'pending-aiie',
-        client: 'AIIE',
-        project: 'AIIE project',
-        amount: 15000,
-        dueDate: daysAheadISO(2),
-        received: false,
-      },
-    ],
-    goals: [
-      { id: 'goal-emergency-fund', name: 'Emergency fund', target: 100000, saved: 32500 },
-      { id: 'goal-new-laptop', name: 'New laptop', target: 80000, saved: 21000 },
-    ],
+    transactions: [],
+    budgets: [],
+    bills: [],
+    udhaar: [],
+    pendingIncome: [],
+    goals: [],
     settings: {
-      name: 'Muzammil',
+      name: '',
       language: 'en',
       pin: null,
       reminders: true,
@@ -762,7 +616,7 @@ function normalizeData(raw: unknown): HisabData | null {
     pendingIncome: normPending,
     goals: normGoals,
     settings: {
-      name: optStr(settings.name) ?? 'Muzammil',
+      name: optStr(settings.name) ?? '',
       language: settings.language === 'ml' ? 'ml' : 'en',
       pin: isStr(settings.pin) && settings.pin !== '' ? settings.pin : null,
       reminders: settings.reminders !== false,
@@ -773,6 +627,7 @@ function normalizeData(raw: unknown): HisabData | null {
       ...(optStr(settings.lastAccountId)
         ? { lastAccountId: optStr(settings.lastAccountId) }
         : {}),
+      ...(settings.setupDismissed === true ? { setupDismissed: true } : {}),
     },
     recentPayees: Array.isArray(recentPayees)
       ? recentPayees
@@ -841,7 +696,14 @@ export interface HisabStore {
   resetData: () => void;
 }
 
-const STORAGE_KEY = 'hisab.data.v2';
+/**
+ * STABLE KEY — do not change on future builds. On native this is
+ * phone storage; on web AsyncStorage writes window.localStorage
+ * synchronously, so refresh/close/reopen keeps all data.
+ */
+const STORAGE_KEY = 'hisab.data.v3';
+/** Older keys held dummy/seed data; wiped once, only if v3 is absent. */
+const LEGACY_STORAGE_KEYS = ['hisab.data.v2', 'hisab.data.v1'];
 
 const HisabContext = createContext<HisabStore | null>(null);
 
@@ -854,35 +716,61 @@ function upsert<T extends { id: string }>(list: T[], item: T): T[] {
 }
 
 export function HisabProvider({ children }: { children: React.ReactNode }) {
-  const [data, setData] = useState<HisabData>(() => seedData());
+  const [data, setData] = useState<HisabData>(() => cleanData());
   const [loaded, setLoaded] = useState(false);
-  // Only persist after a real mutation, so first launch keeps the seed's
-  // relative dates fresh and a load can never overwrite stored data.
+  // Only persist after a real mutation (or the one-time clean-state
+  // write on first launch/migration), so a load can never overwrite
+  // stored data.
   const dirtyRef = useRef(false);
   const dataRef = useRef(data);
   dataRef.current = data;
 
   useEffect(() => {
     let cancelled = false;
-    AsyncStorage.getItem(STORAGE_KEY)
-      .then((raw) => {
-        if (cancelled || !raw) return;
-        try {
-          const parsed = normalizeData(JSON.parse(raw));
-          if (parsed) setData(parsed);
-        } catch {
-          // Corrupt storage: fall back to the seed rather than crash.
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (cancelled) return;
+        if (raw) {
+          // Real user data exists: load it, touch nothing else. The
+          // dummy-data migration below can never run again, so a
+          // refresh can never erase real data.
+          try {
+            const parsed = normalizeData(JSON.parse(raw));
+            if (parsed) {
+              setData(parsed);
+              return;
+            }
+          } catch {
+            // Corrupt storage: fall through to the clean state.
+          }
+        } else {
+          // One-time migration: older versions stored dummy/seed data
+          // under legacy keys. Wipe them so the phone starts clean.
+          await Promise.all(
+            LEGACY_STORAGE_KEYS.map((key) =>
+              AsyncStorage.removeItem(key).catch(() => undefined),
+            ),
+          );
+          if (cancelled) return;
         }
-      })
-      .catch(() => undefined)
-      .finally(() => {
+        // First launch (or corrupt data): persist the clean state once
+        // so later launches load it instead of re-initialising.
+        dirtyRef.current = true;
+        setData(cleanData());
+      } catch {
+        // Storage unavailable: run in-memory rather than crash.
+      } finally {
         if (!cancelled) setLoaded(true);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, []);
 
+  // Save immediately on every mutation (not on unmount). On web the
+  // underlying localStorage write is synchronous.
   useEffect(() => {
     if (loaded && dirtyRef.current) {
       AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(data)).catch(
@@ -890,6 +778,28 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
       );
     }
   }, [data, loaded]);
+
+  // Extra safety on web: flush again when the tab is hidden/closed.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const flush = () => {
+      if (dirtyRef.current) {
+        AsyncStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify(dataRef.current),
+        ).catch(() => undefined);
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, []);
 
   const update = useCallback((fn: (prev: HisabData) => HisabData) => {
     dirtyRef.current = true;
@@ -1364,7 +1274,7 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
 
   const resetData = useCallback(() => {
     dirtyRef.current = true;
-    setData(seedData());
+    setData(cleanData());
   }, []);
 
   const value = useMemo<HisabStore>(

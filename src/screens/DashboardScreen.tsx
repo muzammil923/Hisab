@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { LinearGradient } from 'expo-linear-gradient';
-import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BudgetRing, Sparkline, WeekBars } from '../components/charts';
 import { SectionTitle } from '../components/forms';
 import { ScreenHeader } from '../components/ui';
@@ -23,6 +23,7 @@ import {
   type Category,
 } from '../store';
 import { colors, formatINR } from '../theme';
+import { isValidUpiId } from '../upi';
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -50,7 +51,7 @@ const ACCOUNT_ICONS: Record<AccountType, string> = {
 };
 
 const pctChange = (cur: number, prev: number): number =>
-  prev !== 0 ? ((cur - prev) / Math.abs(prev)) * 100 : cur !== 0 ? 100 : 0;
+  prev !== 0 ? ((cur - prev) / Math.abs(prev)) * 100 : 0;
 const fmtPct = (p: number): string =>
   `${p > 0 ? '+' : p < 0 ? '-' : ''}${Math.abs(p).toFixed(1)}%`;
 /** Invert so a bigger-spend day dips the line, like the mockup. */
@@ -66,7 +67,7 @@ export function DashboardScreen({
   onNavigate: (screen: string) => void;
   onAdd: () => void;
 }) {
-  const { data } = useHisab();
+  const { data, updateSettings } = useHisab();
   const { settings } = data;
   const ml = settings.language === 'ml';
 
@@ -125,10 +126,13 @@ export function DashboardScreen({
   const potentialSaving = topEntry
     ? Math.round((topEntry[1] * 0.3) / 100) * 100
     : 0;
+  const hasSpending = monthSpent > 0;
   const aiTitle =
     topEntry && potentialSaving > 0
       ? `You can save ${formatINR(potentialSaving)} this month by cutting ${topCategory?.name ?? 'your top category'}.`
-      : 'Track a few expenses and Hisab AI will spot where you can save.';
+      : hasSpending
+        ? 'Keep tracking — Hisab AI will spot where you can save.'
+        : 'Add your first expense and Hisab will spot where you can save.';
 
   /* ------------------------------ bell dot --------------------------- */
   const in3Days = daysAgoISO(-3);
@@ -180,6 +184,23 @@ export function DashboardScreen({
     onNavigate(screen);
   };
 
+  /* ------------------------- first-run setup ------------------------ */
+  const [setupName, setSetupName] = useState('');
+  const [setupUpi, setSetupUpi] = useState('');
+  const showSetup =
+    !settings.name?.trim() && !settings.ownUpiId && !settings.setupDismissed;
+  const saveSetup = () => {
+    const name = setupName.trim();
+    const upi = setupUpi.trim().toLowerCase();
+    if (!name && !isValidUpiId(upi)) return;
+    updateSettings({
+      ...(name ? { name } : {}),
+      ...(isValidUpiId(upi) ? { ownUpiId: upi } : {}),
+      setupDismissed: true,
+    });
+    feedback.success();
+  };
+
   const quickActions = [
     { label: 'Pay UPI', icon: 'qr-code-outline', screen: 'pay', bg: colors.green },
     { label: 'History', icon: 'time-outline', screen: 'history', bg: colors.blue },
@@ -198,7 +219,11 @@ export function DashboardScreen({
     >
       <ScreenHeader
         title={ml ? 'ഡാഷ്‌ബോർഡ്' : 'Dashboard'}
-        subtitle={`Welcome back, ${settings.name}`}
+        subtitle={
+          settings.name?.trim()
+            ? `Welcome back, ${settings.name.trim()}`
+            : 'Your money, in one place'
+        }
         right={
           <View style={styles.headerBtns}>
             <Pressable
@@ -223,6 +248,54 @@ export function DashboardScreen({
         }
       />
 
+      {/* First-run setup — dismissible, never blocking */}
+      {showSetup ? (
+        <View style={styles.setupCard}>
+          <View style={styles.setupHead}>
+            <Text style={styles.setupTitle}>Make Hisab yours</Text>
+            <Pressable
+              onPress={() => {
+                feedback.select();
+                updateSettings({ setupDismissed: true });
+              }}
+              accessibilityLabel="Dismiss setup"
+              hitSlop={8}
+            >
+              <Ionicons name="close" size={18} color={colors.muted} />
+            </Pressable>
+          </View>
+          <Text style={styles.setupSub}>
+            Your name and UPI ID stay on this phone. No account needed.
+          </Text>
+          <TextInput
+            style={styles.setupInput}
+            value={setupName}
+            onChangeText={setSetupName}
+            placeholder="Your name"
+            placeholderTextColor={colors.faint}
+          />
+          <TextInput
+            style={styles.setupInput}
+            value={setupUpi}
+            onChangeText={(t) => setSetupUpi(t.trim())}
+            placeholder="Your UPI ID (optional)"
+            placeholderTextColor={colors.faint}
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <Pressable
+            style={[
+              styles.setupBtn,
+              !setupName.trim() && !isValidUpiId(setupUpi.trim()) &&
+                styles.setupBtnDisabled,
+            ]}
+            onPress={saveSetup}
+          >
+            <Text style={styles.setupBtnText}>Save</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {/* Ink hero card with lime budget ring — no rupee coin */}
       <View style={styles.hero}>
         <View style={[styles.orb, styles.orbLime]} />
@@ -236,11 +309,22 @@ export function DashboardScreen({
             {todayCount} payments · Balance {formatINR(balance)}
           </Text>
           <View style={styles.pillRow}>
-            <View style={[styles.pill, { backgroundColor: colors.lime }]}>
-              <Text style={[styles.pillText, { color: colors.ink }]}>
-                Safe {formatINR(safePerDay)}/day
-              </Text>
-            </View>
+            {overallBudget > 0 ? (
+              <View style={[styles.pill, { backgroundColor: colors.lime }]}>
+                <Text style={[styles.pillText, { color: colors.ink }]}>
+                  Safe {formatINR(safePerDay)}/day
+                </Text>
+              </View>
+            ) : (
+              <Pressable
+                style={[styles.pill, { backgroundColor: colors.lime }]}
+                onPress={() => go('budgets')}
+              >
+                <Text style={[styles.pillText, { color: colors.ink }]}>
+                  Set monthly budget
+                </Text>
+              </Pressable>
+            )}
             <View style={[styles.pill, { backgroundColor: 'rgba(255,255,255,0.13)' }]}>
               <Text style={[styles.pillText, { color: '#FFFFFF' }]}>{monthName}</Text>
             </View>
@@ -312,15 +396,22 @@ export function DashboardScreen({
           <Text style={styles.aiTagText}>HISAB AI</Text>
         </View>
         <Text style={styles.aiTitle}>{aiTitle}</Text>
-        <Text style={styles.aiSub}>Potential savings based on {monthName}</Text>
+        <Text style={styles.aiSub}>
+          {hasSpending
+            ? `Potential savings based on ${monthName}`
+            : 'Insights come from your real spending'}
+        </Text>
         <Pressable
           style={styles.aiButton}
           onPress={() => {
             feedback.select();
-            onNavigate('budgets');
+            if (hasSpending) onNavigate('budgets');
+            else onAdd();
           }}
         >
-          <Text style={styles.aiButtonText}>Show me how</Text>
+          <Text style={styles.aiButtonText}>
+            {hasSpending ? 'Show me how' : 'Add expense'}
+          </Text>
         </Pressable>
         <View style={styles.aiCircleLime} />
         <View style={styles.aiCircleInk} />
@@ -356,9 +447,13 @@ export function DashboardScreen({
       />
       <View style={styles.card}>
         {data.accounts.length === 0 ? (
-          <Text style={styles.emptyText}>
-            No accounts yet. Add one to start tracking balances.
-          </Text>
+          <View style={styles.emptyRow}>
+            <Ionicons name="wallet-outline" size={20} color={colors.muted} />
+            <Text style={styles.emptyRowText}>No accounts yet.</Text>
+            <Pressable style={styles.emptyBtn} onPress={() => go('accounts')}>
+              <Text style={styles.emptyBtnText}>Add account</Text>
+            </Pressable>
+          </View>
         ) : (
           data.accounts.map((account, i) => {
             const bal = accountBalance(data, account.id);
@@ -422,9 +517,13 @@ export function DashboardScreen({
       />
       <Pressable style={styles.card} onPress={() => go('bills')}>
         {upcoming.length === 0 ? (
-          <Text style={styles.emptyText}>
-            Nothing due soon. Bills and pending income will show up here.
-          </Text>
+          <View style={styles.emptyRow}>
+            <Ionicons name="receipt-outline" size={20} color={colors.muted} />
+            <Text style={styles.emptyRowText}>Nothing due soon.</Text>
+            <Pressable style={styles.emptyBtn} onPress={() => go('bills')}>
+              <Text style={styles.emptyBtnText}>Add bill</Text>
+            </Pressable>
+          </View>
         ) : (
           upcoming.map((item, i) => {
             const overdue = item.due < today;
@@ -467,9 +566,19 @@ export function DashboardScreen({
       />
       <View style={styles.card}>
         {recent.length === 0 ? (
-          <Text style={styles.emptyText}>
-            No transactions yet. Tap + to add your first one.
-          </Text>
+          <View style={styles.emptyRow}>
+            <Ionicons name="time-outline" size={20} color={colors.muted} />
+            <Text style={styles.emptyRowText}>No transactions yet.</Text>
+            <Pressable
+              style={styles.emptyBtn}
+              onPress={() => {
+                feedback.addOpen();
+                onAdd();
+              }}
+            >
+              <Text style={styles.emptyBtnText}>Add first</Text>
+            </Pressable>
+          </View>
         ) : (
           recent.map((t, i) => {
             const cat = categoryById(data, t.categoryId);
@@ -697,6 +806,56 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     lineHeight: 18,
   },
+  emptyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 14,
+  },
+  emptyRowText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.muted },
+  emptyBtn: {
+    backgroundColor: colors.ink,
+    paddingVertical: 8,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+  },
+  emptyBtnText: { color: colors.lime, fontSize: 11, fontWeight: '800' },
+  setupCard: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 24,
+    padding: 16,
+    marginBottom: 11,
+  },
+  setupHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  setupTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
+  setupSub: { fontSize: 12, fontWeight: '500', color: colors.muted, marginTop: 4, marginBottom: 12 },
+  setupInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingVertical: 11,
+    paddingHorizontal: 13,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: 9,
+    backgroundColor: colors.bg,
+  },
+  setupBtn: {
+    backgroundColor: colors.ink,
+    borderRadius: 999,
+    paddingVertical: 11,
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  setupBtnDisabled: { opacity: 0.35 },
+  setupBtnText: { color: colors.lime, fontSize: 13, fontWeight: '800' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 11 },
   rowBorder: { borderTopWidth: 1, borderTopColor: colors.border },
   rowIcon: {

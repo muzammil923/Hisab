@@ -144,13 +144,13 @@ export function StatisticsScreen({
   const deltaPct =
     prevSpending > 0
       ? ((totalSpending - prevSpending) / prevSpending) * 100
-      : totalSpending > 0
-        ? 100
-        : 0;
+      : 0;
   const deltaText =
     prevSpending === 0 && totalSpending === 0
       ? `No spending vs ${prevLabel}`
-      : `${deltaPct < 0 ? '▼' : '▲'} ${Math.abs(deltaPct).toFixed(1)}% vs ${prevLabel}`;
+      : prevSpending === 0
+        ? `First spending vs ${prevLabel}`
+        : `${deltaPct < 0 ? '▼' : '▲'} ${Math.abs(deltaPct).toFixed(1)}% vs ${prevLabel}`;
 
   /* ------------------------------ bar chart --------------------------- */
   const bucketValues = buckets.map((b) => ({

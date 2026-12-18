@@ -238,10 +238,14 @@ export function EmptyState({
   icon,
   title,
   subtitle,
+  actionLabel,
+  onAction,
 }: {
   icon: IconName;
   title: string;
   subtitle?: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }) {
   return (
     <View style={styles.empty}>
@@ -250,6 +254,17 @@ export function EmptyState({
       </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySubtitle}>{subtitle}</Text> : null}
+      {actionLabel && onAction ? (
+        <Pressable
+          style={styles.emptyAction}
+          onPress={() => {
+            feedback.select();
+            onAction();
+          }}
+        >
+          <Text style={styles.emptyActionText}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -511,6 +526,14 @@ const styles = StyleSheet.create({
     maxWidth: 280,
     lineHeight: 18,
   },
+  emptyAction: {
+    marginTop: 14,
+    backgroundColor: colors.ink,
+    paddingVertical: 9,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+  },
+  emptyActionText: { color: colors.lime, fontSize: 12, fontWeight: '800' },
 
   /* MenuRow */
   menuRow: {

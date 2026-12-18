@@ -54,7 +54,8 @@ text-only.
 - **Reports & export** — monthly summary, CSV export (month or all),
   JSON backup export and restore-by-paste import.
 - **Add screen** — expense/income/transfer modes, functional keypad,
-  category chips, account picker, date shortcuts, note with voice
+  one horizontal category row (no date/payment-method UI — auto today,
+  auto last-used account), note with voice
   input on web (SpeechRecognition, English/Malayalam) and typed note
   everywhere else.
 - **Pay via UPI (Level 1 — UPI Intent)** — pay anyone by UPI ID from
@@ -77,9 +78,22 @@ text-only.
   selection tick on chips, success haptic on save.
   Toggle in Profile.
 
-All data lives in AsyncStorage on the device (`hisab.data.v2`), seeded
-with sample data matching the approved mockup (today ₹320, week ₹3,240,
-balance ₹18,450). Amounts use Indian formatting (₹1,23,456).
+## Local-only storage, no dummy data
+
+Hisab starts completely clean — **zero dummy/seed data**. A fresh
+install shows ₹0 everywhere: no transactions, udhaar, bills, goals,
+pending income, budgets or payees. The only defaults are preset
+categories and four accounts (Cash, UPI, Bank, Card) at ₹0 opening
+balance, all editable/deletable, plus an optional dismissible
+first-run prompt for your name and UPI ID.
+
+All data lives **only on your phone** in AsyncStorage
+(`hisab.data.v3`; browser localStorage in the web preview) — no
+server, no account, no sign-up. Upgrading from older versions wipes
+the old dummy-data keys (`hisab.data.v2`/`v1`) once, then never again.
+Reset data in Profile returns to the same clean ₹0 state. JSON
+backup export/import in Reports moves your hisab between phones.
+Amounts use Indian formatting (₹1,23,456).
 
 ## Design lock
 
