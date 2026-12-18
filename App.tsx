@@ -22,6 +22,7 @@ import { UdhaarScreen } from './src/screens/UdhaarScreen';
 import { HisabProvider, useHisab, type Transaction } from './src/store';
 import { colors } from './src/theme';
 import type { UpiPayRequest } from './src/upi';
+import { lockWebZoom } from './src/webZoomLock';
 
 type SubScreen =
   | 'accounts'
@@ -247,6 +248,7 @@ function Shell() {
 
 export default function App() {
   useEffect(() => {
+    lockWebZoom();
     initFeedback().catch(() => undefined);
   }, []);
 

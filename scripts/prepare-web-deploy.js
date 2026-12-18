@@ -66,7 +66,7 @@ parts.forEach((part, i) => {
 });
 
 const index = `<!doctype html><html lang="en"><head><meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"/>
 <title>Hisab</title>
 <meta name="theme-color" content="#B9E62E"/>
 <meta name="mobile-web-app-capable" content="yes"/>
@@ -76,13 +76,28 @@ const index = `<!doctype html><html lang="en"><head><meta charset="utf-8"/>
 <link rel="icon" type="image/png" href="/icon-192.png"/>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
 <link rel="manifest" href="/manifest.webmanifest"/>
-<style id="expo-reset">html,body{height:100%}body{overflow:hidden}#root{display:flex;height:100%;flex:1}</style>
+<style id="expo-reset">html,body{height:100%}body{overflow:hidden}#root{display:flex;height:100%;flex:1}
+html,body,#root{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none}
+input,textarea,select{font-size:16px !important}</style>
 </head><body><noscript>You need to enable JavaScript to run this app.</noscript>
 <div id="root"></div>
+<script>
+// Zoom lock (Muzammil: the app must not zoom in or out on the web).
+// Installed before the bundle loads; src/webZoomLock.ts repeats it at
+// runtime so the lock holds however the bundle is served.
+(function(){var p=function(e){e.preventDefault()};['gesturestart','gesturechange','gestureend'].forEach(function(t){document.addEventListener(t,p,{passive:false})});document.addEventListener('touchmove',function(e){if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});document.addEventListener('dblclick',p,{passive:false});window.addEventListener('wheel',function(e){if(e.ctrlKey||e.metaKey)e.preventDefault()},{passive:false});window.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&['+','-','=','0'].indexOf(e.key)>-1)e.preventDefault()});})();
+</script>
 <script>
 (async()=>{const n=${parts.length};const parts=await Promise.all(Array.from({length:n},(_,i)=>fetch('chunks/'+String(i).padStart(2,'0')+'.txt').then(r=>r.text())));eval(parts.join(''));})();
 </script></body></html>
 `;
+if (
+  !index.includes('maximum-scale=1') ||
+  !index.includes('user-scalable=no') ||
+  !index.includes('touch-action:pan-x pan-y')
+) {
+  throw new Error('Zoom lock missing from index.html; refusing to deploy.');
+}
 fs.writeFileSync(path.join(out, 'index.html'), index);
 
 const manifest = {
