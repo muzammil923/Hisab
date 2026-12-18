@@ -10,7 +10,7 @@ point-to-point from the approved mockup (design lock: 18 Dec 2026).
 
 **Live preview:** https://hisab-muzamuzammil43-5957s-projects.vercel.app
 
-**Mascot USP — Hisu:** the lime rounded-square face (dot eye, winking
+**Mascot USP — Hisu:** the cute lime rounded-square face (both big eyes open, blush,
 dash, smile looping up like the leg of ₹) is Hisab's money buddy and
 the app's USP: "India's happiest hisab". The interface follows
 Muzammil's mockup point-to-point — Namaste greeting, pale-lime

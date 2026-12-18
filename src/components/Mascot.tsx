@@ -5,9 +5,10 @@ import { colors } from '../theme';
 
 /**
  * Hisu — Hisab's mascot and USP (chosen 18 Dec 2026).
- * Glossy 3D rounded-square character matching Muzammil's mockup
- * artwork exactly: saturated lime body with soft shading, thick
- * black dot eye + wink, rupee-loop smile, arms and black feet.
+ * Cute glossy 3D squishy lime rounded-square: BOTH EYES OPEN in
+ * every pose (no wink — Muzammil, 18 Dec 2026), big glossy oval
+ * eyes with highlights/lashes, rosy blush, sweet smile with a
+ * rupee-loop curl, tiny arms and black feet.
  * Rendered from embedded transparent WebP assets
  * (src/mascotAssets.ts) so every placement — onboarding,
  * dashboard, udhaar, success, profile, PIN, empty states —
@@ -23,12 +24,12 @@ export type HisuExpression =
 
 /** Width/height of each pose artwork, so nothing stretches. */
 const ASPECT: Record<HisuExpression, number> = {
-  happy: 0.97,
-  celebrating: 1.16,
-  worried: 1.1,
-  sleeping: 0.8,
-  thinking: 0.82,
-  coin: 0.98,
+  happy: 1.073,
+  celebrating: 1.123,
+  worried: 1.01,
+  sleeping: 1.06,
+  thinking: 0.861,
+  coin: 0.863,
 };
 
 export function Mascot({

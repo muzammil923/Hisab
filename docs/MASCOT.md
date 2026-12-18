@@ -3,7 +3,7 @@
 **Hisu keeps your hisab.**
 
 Hisu is the lime rounded-square face from the Hisab app icon: one dot
-eye, one winking dash, and a smile that loops up like the leg of ₹.
+eyes (both always open — no wink), rosy blush cheeks, and a sweet smile that curls up like the leg of ₹.
 He is Hisab's money buddy — the friendly face of "India's happiest
 hisab". The interface is built point-to-point around him (Muzammil's
 mockup, 18 Dec 2026): dashboard, udhaar empty state and payment
@@ -21,7 +21,7 @@ success all star Hisu.
 
 | Expression | Look | Used for |
 |---|---|---|
-| `happy` | Dot eye + wink + rupee-loop smile | Meet Hisu card, Pay UPI, Profile, reminders |
+| `happy` | Both big glossy eyes open + blush + sweet rupee-curl smile | Meet Hisu card, Pay UPI, Profile, reminders |
 | `celebrating` | Arc eyes, open smile, arms up (`arms` prop) | Payment/save success screen, goal complete, under budget |
 | `worried` | Raised brows, wavy mouth, sweat drop | Over budget, bill due, wrong PIN |
 | `sleeping` | Closed arc eyes, blush, zzz | Empty states, loading, PIN lock idle |
@@ -47,7 +47,7 @@ success all star Hisu.
   gentle humour, short lines.
 - Don't: emojis in UI, fake data, shame copy, sound effects,
   gradients in UI, multiple mascots competing on one screen, changing
-  the face DNA (dot eye, wink, rupee-loop smile).
+  the face DNA (both eyes open, blush, rupee-curl smile).
 
 ## Marketing angles
 
@@ -56,11 +56,11 @@ success all star Hisu.
 - WhatsApp share text (in-app, Profile/Reports):
   "Meet Hisu — he keeps my hisab. Expenses, udhaar, pending client
   income and UPI payments, all in one place. Try Hisab free: <link>"
-- Sticker set: happy wink, celebrating save, worried bill due,
+- Sticker set: happy smile, celebrating save, worried bill due,
   sleeping empty hisab, thinking insight, holding-coin.
 - App-store screenshot captions:
   - "Hisu keeps your hisab"
-  - "Udhaar? Hisu winks. You collect."
+  - "Udhaar? Hisu smiles. You collect."
   - "Bills due? Hisu worries first."
   - "Save. Hisu celebrates."
   - "India's happiest hisab"

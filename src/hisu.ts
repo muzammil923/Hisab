@@ -78,7 +78,7 @@ const GENERIC_LINES = [
   'Small entries daily. Big clarity monthly.',
   'Udhaar noted is udhaar half-collected.',
   'Pay, log, relax. Hisu remembers.',
-  'Your money, winking back at you.',
+  'Your money, smiling back at you.',
 ];
 
 /** Consecutive days with at least one entry, ending today or yesterday. */
@@ -142,7 +142,7 @@ export function hisuTip(data: HisabData): HisuTip {
   if (overdueUdhaar) {
     return {
       expression: 'happy',
-      line: `${overdueUdhaar.name} owes ${formatINR(udhaarRemaining(overdueUdhaar))} for a while. Hisu can wink at them.`,
+      line: `${overdueUdhaar.name} owes ${formatINR(udhaarRemaining(overdueUdhaar))} for a while. Hisu can nudge them.`,
     };
   }
 
@@ -184,7 +184,7 @@ export function hisuTip(data: HisabData): HisuTip {
   if (budget > 0 && monthSpent > 0 && monthSpent < budget) {
     return {
       expression: 'happy',
-      line: `Under budget by ${formatINR(budget - monthSpent)}. Keep winking.`,
+      line: `Under budget by ${formatINR(budget - monthSpent)}. Keep smiling.`,
     };
   }
 

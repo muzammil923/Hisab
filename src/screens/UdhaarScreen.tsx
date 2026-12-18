@@ -806,8 +806,8 @@ export function UdhaarScreen({
                       expression={isOverdue(selected) ? 'worried' : 'happy'}
                       line={
                         isOverdue(selected)
-                          ? 'This one is ageing. Hisu winks, you tap.'
-                          : 'Hisu winks, you tap. Reminder ready.'
+                          ? 'This one is ageing. Hisu smiles, you tap.'
+                          : 'Hisu smiles, you tap. Reminder ready.'
                       }
                     />
                   </View>
