@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { BudgetRing, Sparkline, WeekBars } from '../components/charts';
 import { SectionTitle } from '../components/forms';
+import { Mascot } from '../components/Mascot';
 import { ScreenHeader } from '../components/ui';
 import { feedback } from '../feedback';
 import {
@@ -252,7 +253,10 @@ export function DashboardScreen({
       {showSetup ? (
         <View style={styles.setupCard}>
           <View style={styles.setupHead}>
-            <Text style={styles.setupTitle}>Make Hisab yours</Text>
+            <View style={styles.setupTitleRow}>
+              <Mascot size={38} />
+              <Text style={styles.setupTitle}>Make Hisab yours</Text>
+            </View>
             <Pressable
               onPress={() => {
                 feedback.select();
@@ -833,6 +837,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  setupTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   setupTitle: { fontSize: 15, fontWeight: '800', color: colors.text },
   setupSub: { fontSize: 12, fontWeight: '500', color: colors.muted, marginTop: 4, marginBottom: 12 },
   setupInput: {

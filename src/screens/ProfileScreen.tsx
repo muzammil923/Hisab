@@ -20,6 +20,7 @@ import {
   confirmAction,
   type IconName,
 } from '../components/forms';
+import { Mascot } from '../components/Mascot';
 import { ScreenHeader } from '../components/ui';
 import {
   feedback,
@@ -90,7 +91,6 @@ export function ProfileScreen({
   }, []);
 
   const name = settings.name?.trim() || 'Hisab user';
-  const initial = name.charAt(0).toUpperCase();
   const languageLabel = settings.language === 'ml' ? 'മലയാളം' : 'English';
 
   const toggleFeedback = (value: boolean) => {
@@ -168,9 +168,7 @@ export function ProfileScreen({
       <ScreenHeader title="Profile" subtitle="Account & settings" />
 
       <View style={styles.profileCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initial}</Text>
-        </View>
+        <Mascot size={52} />
         <View style={styles.profileText}>
           <Text style={styles.name} numberOfLines={1}>
             {name}
@@ -512,15 +510,6 @@ const styles = StyleSheet.create({
     gap: 13,
     marginBottom: 14,
   },
-  avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { color: colors.blue, fontWeight: '800', fontSize: 19 },
   profileText: { flex: 1 },
   name: { color: '#FFFFFF', fontWeight: '800', fontSize: 16 },
   plan: {
