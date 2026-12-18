@@ -483,7 +483,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7, paddingHorizontal: 13, marginTop: 11,
   },
   sayHiText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
-  meetMascot: { transform: [{ rotate: '-5deg' }] },
+  meetMascot: {},
   balanceCard: {
     backgroundColor: colors.ink, borderRadius: 24, padding: 18,
     overflow: 'hidden', marginBottom: 12,

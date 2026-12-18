@@ -192,7 +192,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
               </Pressable>
               <Text style={styles.sparkle}>✦</Text>
               <View style={styles.heroMascot}>
-                <Mascot size={158} expression="happy" arms tint={LIME} />
+                <Mascot size={132} expression="celebrating" arms />
               </View>
             </View>
             <Text style={styles.welcomeTitle}>Meet Hisu,</Text>
@@ -268,7 +268,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                   <Text style={styles.questionMark}>?</Text>
                 </View>
                 <View style={styles.thinkingMascot}>
-                  <Mascot size={92} expression="happy" tint={LIME} />
+                  <Mascot size={80} expression="thinking" />
                 </View>
               </View>
             </View>
@@ -327,7 +327,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
               <View style={styles.lavenderBlob} />
               <Text style={[styles.tick, { left: '18%', top: 26 }]}>╲</Text>
               <Text style={[styles.tick, { right: '18%', top: 26 }]}>╱</Text>
-              <Mascot size={150} expression="coin" tint={LIME} />
+              <Mascot size={124} expression="coin" />
             </View>
             <View style={styles.amountCard}>
               <Text style={styles.amountLabel}>Enter monthly income</Text>
@@ -419,7 +419,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
                 <Ionicons name="checkmark" size={26} color="#FFFFFF" />
               </View>
               <View style={styles.doneMascot}>
-                <Mascot size={138} expression="happy" arms tint={LIME} />
+                <Mascot size={112} expression="celebrating" arms />
               </View>
             </View>
             <Text style={styles.doneTitle}>You're set!</Text>
@@ -560,7 +560,7 @@ export function OnboardingScreen({ onDone }: { onDone: () => void }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#FCFCF9' },
   body: { flex: 1 },
-  content: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 8 },
+  content: { paddingHorizontal: 24, paddingTop: 6, paddingBottom: 12 },
   confetti: { position: 'absolute', borderRadius: 3, zIndex: 1 },
   underline: {
     height: 5,
@@ -571,7 +571,7 @@ const styles = StyleSheet.create({
   },
   /* Welcome / Done hero */
   hero: {
-    height: 248,
+    height: 208,
     alignItems: 'center',
     justifyContent: 'flex-end',
     marginHorizontal: -24,
@@ -622,9 +622,9 @@ const styles = StyleSheet.create({
   heroMascot: { marginBottom: 6, zIndex: 2 },
   doneMascot: { marginBottom: 2, zIndex: 2 },
   checkBadge: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: LIME_BTN,
     alignItems: 'center',
     justifyContent: 'center',
@@ -632,11 +632,11 @@ const styles = StyleSheet.create({
     marginBottom: -8,
   },
   welcomeTitle: {
-    fontSize: 34,
+    fontSize: 32,
     fontWeight: '800',
     letterSpacing: -1,
     color: colors.text,
-    marginTop: 14,
+    marginTop: 10,
   },
   welcomeSub: {
     fontSize: 21,
@@ -652,12 +652,12 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     marginTop: 12,
   },
-  features: { marginTop: 18, gap: 15 },
+  features: { marginTop: 14, gap: 12 },
   featureRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   featureIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    minHeight: 104,
+    minHeight: 92,
   },
   thinkingWrap: { width: 130, alignItems: 'center' },
   questionBubble: {
@@ -720,10 +720,10 @@ const styles = StyleSheet.create({
   },
   questionMark: { fontSize: 21, fontWeight: '800', color: colors.ink },
   thinkingMascot: {
-    marginTop: 18,
+    marginTop: 8,
     transform: [{ rotate: '-4deg' }],
   },
-  options: { gap: 11, marginTop: 2 },
+  options: { gap: 9, marginTop: 2 },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -732,9 +732,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 18,
-    paddingVertical: 13,
+    paddingVertical: 10,
     paddingHorizontal: 15,
-    minHeight: 62,
+    minHeight: 56,
   },
   optionOn: { backgroundColor: SELECTED_BG, borderColor: SELECTED_BG },
   optionIcon: {
@@ -768,7 +768,7 @@ const styles = StyleSheet.create({
   },
   /* Income */
   coinHero: {
-    height: 196,
+    height: 160,
     alignItems: 'center',
     justifyContent: 'flex-end',
     marginHorizontal: -24,
@@ -851,12 +851,12 @@ const styles = StyleSheet.create({
   linkDot: { color: colors.faint },
   /* Done */
   doneTitle: {
-    fontSize: 27,
+    fontSize: 26,
     fontWeight: '800',
     letterSpacing: -0.6,
     color: colors.text,
     textAlign: 'center',
-    marginTop: 10,
+    marginTop: 6,
   },
   doneSub: {
     fontSize: 19,
@@ -881,19 +881,19 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     paddingHorizontal: 15,
     paddingVertical: 3,
-    marginTop: 16,
+    marginTop: 12,
   },
   summaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
-    paddingVertical: 11,
+    paddingVertical: 8,
   },
   summaryBorder: { borderTopWidth: 1, borderTopColor: colors.border },
   summaryIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -914,7 +914,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
   },
   hisuPillText: { fontSize: 12, fontWeight: '800', color: colors.ink },
-  doneInputs: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  doneInputs: { flexDirection: 'row', gap: 10, marginTop: 10 },
   input: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -928,7 +928,7 @@ const styles = StyleSheet.create({
   },
   inputFlex: { flex: 1, minWidth: 0 },
   /* Footer */
-  footer: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20 },
+  footer: { paddingHorizontal: 24, paddingTop: 10, paddingBottom: 14 },
   primaryBlack: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -989,7 +989,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: 7,
-    marginTop: 16,
+    marginTop: 11,
   },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#DDDDE3' },
   dotOn: { width: 26, backgroundColor: LIME_BTN },

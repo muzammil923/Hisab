@@ -18,7 +18,7 @@ Muzammil's mockup point-to-point — Namaste greeting, pale-lime
 Udhaar, Monthly Flow; Udhaar empty state with sleeping Hisu on a
 lavender blob; payment/save success with confetti, celebrating Hisu
 with arms and a receipt card. Expressions: happy, celebrating,
-worried, sleeping, thinking (`src/components/Mascot.tsx`, pure SVG).
+worried, sleeping, thinking (`src/components/Mascot.tsx`, glossy 3D artwork in `src/mascotAssets.ts`).
 Hisu's lines come from real local data (`src/hisu.ts`). Brand rules,
 placement and marketing angles: `docs/MASCOT.md`. The same face is
 the app icon, Android adaptive icon, splash, web favicon and iPhone

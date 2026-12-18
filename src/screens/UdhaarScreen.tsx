@@ -1010,7 +1010,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.paleLavender,
     alignItems: 'center', justifyContent: 'center',
   },
-  blobMascot: { transform: [{ rotate: '-6deg' }] },
+  blobMascot: {},
   emptyTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, color: colors.text, marginTop: 20 },
   emptySub: { fontSize: 13, fontWeight: '500', color: colors.muted, textAlign: 'center', lineHeight: 19, marginTop: 7 },
   addUdhaarBtn: {

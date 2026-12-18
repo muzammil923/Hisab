@@ -17,7 +17,7 @@ success all star Hisu.
 - Every line is driven by real local data (over budget, bill due,
   udhaar ageing, logging streak). No fake numbers, ever.
 
-## Expressions (`src/components/Mascot.tsx`, pure SVG)
+## Expressions (`src/components/Mascot.tsx`, glossy 3D artwork in `src/mascotAssets.ts`)
 
 | Expression | Look | Used for |
 |---|---|---|
