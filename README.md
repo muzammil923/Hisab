@@ -81,12 +81,11 @@ text-only.
   auto last-used account), note with voice
   input on web (SpeechRecognition, English/Malayalam) and typed note
   everywhere else.
-- **Pay via UPI (Level 1 — UPI Intent)** — pay anyone by UPI ID from
-  Dashboard quick actions or Profile; amount, note, account and
-  category pre-filled into a standard `upi://pay` link that opens
-  GPay/PhonePe/Paytm, where the PIN is entered. QR code + copyable
-  payment link for scanning/sharing, recent payees for one-tap refill,
-  paste a UPI QR payload to auto-fill. Udhaar "I owe" entries and due
+- **Pay via UPI (Level 1 — UPI Intent)** — manual pay-to-UPI-ID is a
+  micro feature (small link in the dashboard More sheet / on the amount
+  page); the scanner below is the main way to pay. Recent payees refill
+  in one tap, and pasting a UPI QR payload jumps straight to the amount
+  page, same as scanning it. Udhaar "I owe" entries and due
   bills get Pay via UPI buttons; udhaar owed to you and pending income
   get Request via UPI (shareable link/QR using your own UPI ID from
   Profile). Tapping Pay always opens a **"Pay with" app picker**
@@ -100,13 +99,17 @@ text-only.
   (`%20`, unencoded `@`, no invented merchant params). Hisab never asks for a UPI PIN,
   and because UPI intent has no reliable success callback, the expense/settlement is logged only
   after you confirm the payment completed.
-- **Scan & Pay** — camera QR scanner (Dashboard Scan tile, More sheet,
-  and the Scan & Pay button on the Pay screen). Web uses the rear
-  camera via getUserMedia with BarcodeDetector/jsQR decoding plus
-  scan-from-photo; native uses expo-camera. A scanned UPI QR fills
-  payee/amount/note exactly like pasting its text — and the original
-  QR payload is kept verbatim for the payment redirect — then Pay
-  opens the "Pay with" app picker.
+- **Scan & Pay (hero feature)** — big lime Scan & Pay card on the
+  dashboard under Meet Hisu, first in the centre-+ sheet and More
+  sheet, and in Profile. Web uses the rear camera via getUserMedia
+  with BarcodeDetector/jsQR decoding plus scan-from-photo; native uses
+  expo-camera. The moment a QR scans, the **amount page opens by
+  itself**: payee avatar/name/UPI ID, big ₹ amount (prefilled from the
+  QR when present, first digit typed replaces it), in-app keypad,
+  quick-amount and category chip rows, optional note, rescan and
+  cancel. Tapping Pay opens the "Pay with" app picker and redirects
+  to the chosen app. Udhaar/bill payments reuse the same amount page.
+  The original QR payload is kept verbatim for the redirect.
 
   **Honest UPI limit:** PhonePe and Google Pay block browser-launched
   payments to *personal* UPI IDs (anti-fraud policy) and decline with

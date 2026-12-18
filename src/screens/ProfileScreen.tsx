@@ -218,8 +218,8 @@ export function ProfileScreen({
           icon="qr-code-outline"
           iconBg={colors.green}
           iconFg={colors.greenDark}
-          label="Pay via UPI"
-          onPress={() => onNavigate('pay')}
+          label="Scan & Pay"
+          onPress={() => onNavigate('scan')}
         />
         <MenuRow
           icon="wallet-outline"

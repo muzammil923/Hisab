@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { MenuRow, SheetModal } from './src/components/forms';
 import { Mascot } from './src/components/Mascot';
 import { NavBar, type Tab } from './src/components/NavBar';
 import { HISU_TAGLINE } from './src/hisu';
@@ -119,6 +120,7 @@ function Shell() {
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [redoSetup, setRedoSetup] = useState(false);
+  const [centreOpen, setCentreOpen] = useState(false);
 
   const startPay = (request: UpiPayRequest) => {
     setAdding(false);
@@ -258,12 +260,47 @@ function Shell() {
           setSub(null);
           setTab(next);
         }}
-        onAdd={() => {
-          setPayRequest(null);
-          setEditing(null);
-          setAdding(true);
-        }}
+        onAdd={() => setCentreOpen(true)}
       />
+      {/* Centre + sheet: scanner first (hero), Add expense second. */}
+      <SheetModal
+        visible={centreOpen}
+        title="Quick add"
+        onClose={() => setCentreOpen(false)}
+      >
+        <Pressable
+          style={styles.centreScan}
+          onPress={() => {
+            setCentreOpen(false);
+            startPay({ autoScan: true });
+          }}
+          accessibilityLabel="Scan and pay any UPI QR code"
+        >
+          <View style={styles.centreScanIcon}>
+            <Ionicons name="qr-code-outline" size={26} color={colors.lime} />
+          </View>
+          <View style={styles.centreScanText}>
+            <Text style={styles.centreScanTitle}>Scan &amp; Pay</Text>
+            <Text style={styles.centreScanSub}>
+              Scan any UPI QR — amount page opens by itself
+            </Text>
+          </View>
+          <Ionicons name="arrow-forward" size={17} color={colors.ink} />
+        </Pressable>
+        <MenuRow
+          icon="add-circle-outline"
+          iconBg={colors.lavender}
+          iconFg={colors.ink}
+          label="Add expense / income"
+          onPress={() => {
+            setCentreOpen(false);
+            setPayRequest(null);
+            setEditing(null);
+            setAdding(true);
+          }}
+          last
+        />
+      </SheetModal>
     </>
   );
 }
@@ -336,4 +373,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   lockKeyText: { fontSize: 24, fontWeight: '700', color: colors.text },
+  centreScan: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+    backgroundColor: colors.lime,
+    borderRadius: 20,
+    paddingVertical: 15,
+    paddingHorizontal: 15,
+    marginBottom: 8,
+  },
+  centreScanIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 16,
+    backgroundColor: colors.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centreScanText: { flex: 1, minWidth: 0 },
+  centreScanTitle: { fontSize: 17, fontWeight: '800', letterSpacing: -0.4, color: colors.ink },
+  centreScanSub: { fontSize: 12, fontWeight: '600', color: 'rgba(23,22,27,0.62)', marginTop: 2, lineHeight: 16 },
 });

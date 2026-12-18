@@ -31,12 +31,13 @@ import {
 } from '../upi';
 
 /**
- * Pay via UPI (Level 1 — UPI Intent).
- * Tapping Pay always opens the "Pay with" app picker first — Hisab
- * never redirects straight to the phone's default UPI app. The chosen
- * app opens prefilled via its own UPI scheme; the PIN is entered only
- * there. UPI intent has no reliable success callback, so Hisab asks
- * the user to confirm before logging anything.
+ * Scan & Pay (Level 1 — UPI Intent). Scanner is the hero feature
+ * (Muzammil, 18 Dec 2026): scan a QR and the amount page opens by
+ * itself — payee, big amount, keypad — then Pay opens the "Pay with"
+ * app picker and redirects to the chosen app. Manual "Pay to UPI ID"
+ * is a micro feature, a small link only. PIN is entered only in the
+ * chosen UPI app; intent has no success callback, so Hisab asks the
+ * user to confirm before logging anything.
  */
 export function PayUpiScreen({
   request,
@@ -58,7 +59,7 @@ export function PayUpiScreen({
   const [upiId, setUpiId] = useState(request.upiId ?? '');
   const [payeeName, setPayeeName] = useState(request.payeeName ?? '');
   const [amountText, setAmountText] = useState(
-    request.amount ? String(request.amount) : '',
+    request.amount ? String(request.amount) : '0',
   );
   const [note, setNote] = useState(request.note ?? '');
   // No account picker: pay from the last-used account silently
@@ -91,6 +92,21 @@ export function PayUpiScreen({
   // Rebuilding the link from parsed fields strips them and UPI apps
   // decline. Cleared if the user manually changes the payee.
   const [rawPayload, setRawPayload] = useState<string | undefined>(undefined);
+  // Scan-first flow: a known payee (scan, udhaar, bill, recent) goes
+  // straight to the amount page. Only the micro manual entry starts
+  // on the UPI ID form.
+  const [stage, setStage] = useState<'amount' | 'manual'>(
+    request.upiId || request.udhaarId || request.billId || request.autoScan
+      ? 'amount'
+      : 'manual',
+  );
+  // Where cancelling the scanner returns to.
+  const [scanReturn, setScanReturn] = useState<'amount' | 'manual' | 'exit'>(
+    request.autoScan ? 'exit' : 'manual',
+  );
+  // Amount arrived prefilled (QR/request) and untouched: the first
+  // keypad digit replaces it instead of appending to it.
+  const [amountFresh, setAmountFresh] = useState(!!request.amount);
 
   const amount = Number(amountText.replace(/,/g, ''));
   const validId = isValidUpiId(upiId);
@@ -120,16 +136,63 @@ export function PayUpiScreen({
     (c) => c.kind === 'expense' || c.kind === 'both',
   );
 
+  const initials = (payeeName.trim() || upiId)
+    .split(/[\s@._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase())
+    .join('') || '?';
+
+  // In-app keypad: amount page is ready the instant a scan lands —
+  // no native keyboard popping, no zoom, same feel as Add screen.
+  const pressKey = (key: string) => {
+    feedback.keypad();
+    setAmountText((prev) => {
+      if (key === 'back') {
+        setAmountFresh(false);
+        return prev.length > 1 ? prev.slice(0, -1) : '0';
+      }
+      if (amountFresh) {
+        setAmountFresh(false);
+        return key === '.' ? '0.' : key;
+      }
+      if (key === '.') return prev.includes('.') ? prev : prev + '.';
+      if (prev === '0') return key;
+      if (prev.replace('.', '').length >= 9) return prev;
+      const decimals = prev.split('.')[1];
+      if (decimals !== undefined && decimals.length >= 2) return prev;
+      return prev + key;
+    });
+  };
+
+  const openScanner = (from: 'amount' | 'manual') => {
+    feedback.addOpen();
+    setScanReturn(from);
+    setScanning(true);
+  };
+
+  const closeScanner = () => {
+    setScanning(false);
+    if (scanReturn === 'exit' && !validId) {
+      onBack();
+      return;
+    }
+    setStage(scanReturn === 'manual' ? 'manual' : 'amount');
+  };
+
   const onUpiIdChange = (text: string) => {
-    // Pasting a full UPI QR payload fills every field it carries.
+    // Pasting a full UPI QR payload fills every field and jumps
+    // straight to the amount page, same as scanning it.
     const parsed = parseUpiPayload(text);
     if (parsed && text.trim().toLowerCase().startsWith('upi://')) {
       setRawPayload(parsed.rawPayload);
       setUpiId(parsed.upiId);
       if (parsed.payeeName) setPayeeName(parsed.payeeName);
-      if (parsed.amount) setAmountText(String(parsed.amount));
+      setAmountText(parsed.amount ? String(parsed.amount) : '0');
+      setAmountFresh(!!parsed.amount);
       if (parsed.note) setNote(parsed.note);
       feedback.select();
+      setStage('amount');
       return;
     }
     // Manual payee edit: the scanned payload no longer matches.
@@ -137,18 +200,18 @@ export function PayUpiScreen({
     setUpiId(text.trim());
   };
 
-  // Scan & Pay: a scanned UPI QR fills the same fields as pasting
-  // its text. Amount stays editable when the QR carries none; the
-  // user then taps Pay and picks their UPI app in the popup.
+  // Scan success -> amount page automatically, nothing in between.
   const onScanned = (raw: string) => {
     const parsed = parseUpiPayload(raw);
     setScanning(false);
     if (!parsed) return;
     setRawPayload(parsed.rawPayload);
     setUpiId(parsed.upiId);
-    if (parsed.payeeName) setPayeeName(parsed.payeeName);
-    if (parsed.amount) setAmountText(String(parsed.amount));
+    setPayeeName(parsed.payeeName ?? '');
+    setAmountText(parsed.amount ? String(parsed.amount) : '0');
+    setAmountFresh(!!parsed.amount);
     if (parsed.note) setNote(parsed.note);
+    setStage('amount');
   };
 
   // Tapping Pay ALWAYS shows the app picker — never a silent redirect
@@ -196,9 +259,9 @@ export function PayUpiScreen({
       }
     }
     // Nothing opened: stay in the picker with an honest message and
-    // working alternatives (another app, copy link, QR below).
+    // working alternatives (another app, copy link).
     setPickerError(
-      `${app.name} could not be opened on this device. Pick another app, or copy the payment link / scan the QR on the previous screen.`,
+      `${app.name} could not be opened on this device. Pick another app, or copy the payment link.`,
     );
     setOpenFailed(true);
   };
@@ -253,223 +316,13 @@ export function PayUpiScreen({
     return <PaymentSuccess info={success} onDone={onDone} />;
   }
 
-  return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      <ScreenHeader
-        title="Pay via UPI"
-        subtitle="Pick your UPI app, amount pre-filled"
-        right={
-          <Pressable
-            style={styles.backBtn}
-            onPress={() => {
-              feedback.select();
-              onBack();
-            }}
-            accessibilityLabel="Back"
-          >
-            <Ionicons name="chevron-back" size={19} color={colors.ink} />
-          </Pressable>
-        }
-      />
-
-      <View style={styles.safety}>
-        <Mascot size={38} />
-        <Text style={styles.safetyText}>
-          Hisu says: PIN only in your UPI app. Hisab never asks for it.
-        </Text>
-      </View>
-
-      <Pressable
-        style={styles.scanBtn}
-        onPress={() => {
-          feedback.addOpen();
-          setScanning(true);
-        }}
-        accessibilityLabel="Scan a UPI QR code to pay"
-      >
-        <View style={styles.scanIcon}>
-          <Ionicons name="qr-code-outline" size={24} color={colors.ink} />
-        </View>
-        <View style={styles.scanText}>
-          <Text style={styles.scanTitle}>Scan &amp; Pay</Text>
-          <Text style={styles.scanSub}>
-            Scan any UPI QR — payee and amount fill automatically
-          </Text>
-        </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
-      </Pressable>
-
-      <Field
-        label="Payee UPI ID"
-        value={upiId}
-        onChangeText={onUpiIdChange}
-        placeholder="name@okhdfcbank"
-      />
-      {upiId.length > 0 && !validId ? (
-        <Text style={styles.error}>
-          Enter a valid UPI ID like name@okhdfcbank. You can also paste a
-          UPI QR code's text here.
-        </Text>
-      ) : null}
-      <Field
-        label="Payee name (optional)"
-        value={payeeName}
-        onChangeText={setPayeeName}
-        placeholder="Who are you paying?"
-      />
-      <Field
-        label="Amount (₹)"
-        value={amountText}
-        onChangeText={(t) => setAmountText(t.replace(/[^0-9.]/g, ''))}
-        placeholder="0"
-        keyboardType="decimal-pad"
-      />
-      <Field
-        label="Note (optional)"
-        value={note}
-        onChangeText={setNote}
-        placeholder="What is this payment for?"
-      />
-
-      {!request.udhaarId && !request.billId ? (
-        <>
-          <Text style={styles.label}>Category</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.scrollRow}
-            style={styles.rowScroll}
-          >
-            {expenseCategories.map((category) => {
-              const selected = category.id === categoryId;
-              return (
-                <Pressable
-                  key={category.id}
-                  style={[styles.chip, selected && styles.chipOn]}
-                  onPress={() => {
-                    feedback.select();
-                    setCategoryId(category.id);
-                  }}
-                >
-                  <Text
-                    style={[styles.chipText, selected && styles.chipTextOn]}
-                  >
-                    {category.name}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </>
-      ) : null}
-
-      {payingSelf ? (
-        <View style={styles.selfWarn}>
-          <Ionicons name="shield-outline" size={18} color={colors.red} />
-          <Text style={styles.selfWarnText}>
-            This is your own UPI ID. UPI apps may decline paying yourself
-            for security reasons — to test, pay another person or scan a
-            merchant QR instead.
-          </Text>
-        </View>
-      ) : null}
-
-      <PrimaryButton
-        label={
-          validAmount ? `Pay ${formatINR(amount)} via UPI` : 'Pay via UPI'
-        }
-        disabled={!canPay}
-        onPress={openAppPicker}
-      />
-      {openFailed ? (
-        <Text style={styles.hint}>
-          No UPI app opened on this device. Tap Pay and pick another
-          app, scan the QR below, or copy the payment link.
-        </Text>
-      ) : null}
-
-      {validId ? (
-        <View style={styles.qrCard}>
-          <QRCode value={upiUrl} size={176} color={colors.ink} backgroundColor="#FFFFFF" />
-          <Text style={styles.qrCaption}>
-            Scan with any UPI app
-            {validAmount ? ` · ${formatINR(amount)}` : ''} · {upiId.toLowerCase()}
-          </Text>
-          <Pressable style={styles.copyBtn} onPress={() => void copyLink()}>
-            <Ionicons
-              name={copied ? 'checkmark' : 'copy-outline'}
-              size={16}
-              color={colors.ink}
-            />
-            <Text style={styles.copyText}>
-              {copied ? 'Link copied' : 'Copy payment link'}
-            </Text>
-          </Pressable>
-          <Text style={styles.linkText} numberOfLines={2}>
-            {upiUrl}
-          </Text>
-        </View>
-      ) : null}
-
-      {data.recentPayees.length > 0 ? (
-        <>
-          <SectionTitle title="Recent payees" />
-          <View style={styles.card}>
-            {data.recentPayees.map((payee, i) => (
-              <Pressable
-                key={payee.upiId}
-                style={[
-                  styles.payeeRow,
-                  i < data.recentPayees.length - 1 && styles.rowBorder,
-                ]}
-                onPress={() => {
-                  feedback.select();
-                  setRawPayload(undefined);
-                  setUpiId(payee.upiId);
-                  if (payee.name) setPayeeName(payee.name);
-                  if (payee.lastAmount) {
-                    setAmountText(String(payee.lastAmount));
-                  }
-                }}
-              >
-                <View style={styles.payeeAvatar}>
-                  <Text style={styles.payeeInitial}>
-                    {(payee.name ?? payee.upiId).charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                <View style={styles.payeeMain}>
-                  <Text style={styles.payeeName}>
-                    {payee.name ?? payee.upiId}
-                  </Text>
-                  <Text style={styles.payeeSub}>{payee.upiId}</Text>
-                </View>
-                {payee.lastAmount ? (
-                  <Text style={styles.payeeAmount}>
-                    {formatINR(payee.lastAmount)}
-                  </Text>
-                ) : null}
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : null}
-
-      <Text style={styles.footnote}>
-        Scan a QR with Scan &amp; Pay above, paste a UPI ID or QR text, or
-        show your QR to be scanned. PIN is entered only in your UPI app.
-      </Text>
-
+  const modals = (
+    <>
       <QrScanner
         visible={scanning}
-        onClose={() => setScanning(false)}
+        onClose={closeScanner}
         onScanned={onScanned}
       />
-
 
       <SheetModal
         visible={pickingApp}
@@ -576,6 +429,312 @@ export function PayUpiScreen({
           <Text style={styles.noText}>No, not paid — keep editing</Text>
         </Pressable>
       </SheetModal>
+    </>
+  );
+
+  /* ---------------- Manual UPI ID (micro feature) ---------------- */
+  if (stage === 'manual') {
+    return (
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ScreenHeader
+          title="Pay to UPI ID"
+          subtitle="No QR? Type the UPI ID instead"
+          right={
+            <Pressable
+              style={styles.backBtn}
+              onPress={() => {
+                feedback.select();
+                onBack();
+              }}
+              accessibilityLabel="Back"
+            >
+              <Ionicons name="chevron-back" size={19} color={colors.ink} />
+            </Pressable>
+          }
+        />
+
+        <Pressable
+          style={styles.scanBtn}
+          onPress={() => openScanner('manual')}
+          accessibilityLabel="Scan a UPI QR code to pay"
+        >
+          <View style={styles.scanIcon}>
+            <Ionicons name="qr-code-outline" size={24} color={colors.ink} />
+          </View>
+          <View style={styles.scanText}>
+            <Text style={styles.scanTitle}>Scan &amp; Pay instead</Text>
+            <Text style={styles.scanSub}>
+              Faster — amount page opens by itself
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+        </Pressable>
+
+        <Field
+          label="Payee UPI ID"
+          value={upiId}
+          onChangeText={onUpiIdChange}
+          placeholder="name@okhdfcbank"
+        />
+        {upiId.length > 0 && !validId ? (
+          <Text style={styles.error}>
+            Enter a valid UPI ID like name@okhdfcbank. You can also paste a
+            UPI QR code's text here.
+          </Text>
+        ) : null}
+        <Field
+          label="Payee name (optional)"
+          value={payeeName}
+          onChangeText={setPayeeName}
+          placeholder="Who are you paying?"
+        />
+
+        <PrimaryButton
+          label="Continue"
+          disabled={!validId}
+          onPress={() => {
+            feedback.select();
+            setStage('amount');
+          }}
+        />
+
+        {data.recentPayees.length > 0 ? (
+          <>
+            <SectionTitle title="Recent payees" />
+            <View style={styles.card}>
+              {data.recentPayees.map((payee, i) => (
+                <Pressable
+                  key={payee.upiId}
+                  style={[
+                    styles.payeeRow,
+                    i < data.recentPayees.length - 1 && styles.rowBorder,
+                  ]}
+                  onPress={() => {
+                    feedback.select();
+                    setRawPayload(undefined);
+                    setUpiId(payee.upiId);
+                    setPayeeName(payee.name ?? '');
+                    setAmountText(
+                      payee.lastAmount ? String(payee.lastAmount) : '0',
+                    );
+                    setAmountFresh(!!payee.lastAmount);
+                    setStage('amount');
+                  }}
+                >
+                  <View style={styles.payeeAvatar}>
+                    <Text style={styles.payeeInitial}>
+                      {(payee.name ?? payee.upiId).charAt(0).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.payeeMain}>
+                    <Text style={styles.payeeName}>
+                      {payee.name ?? payee.upiId}
+                    </Text>
+                    <Text style={styles.payeeSub}>{payee.upiId}</Text>
+                  </View>
+                  {payee.lastAmount ? (
+                    <Text style={styles.payeeAmount}>
+                      {formatINR(payee.lastAmount)}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : null}
+
+        <Text style={styles.footnote}>
+          PIN is entered only in your UPI app. Hisab never asks for it.
+        </Text>
+
+        {modals}
+      </ScrollView>
+    );
+  }
+
+  /* ---------------- Amount page (scan lands here) ---------------- */
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.amountTop}>
+        <Pressable
+          style={styles.backBtn}
+          onPress={() => {
+            feedback.select();
+            onBack();
+          }}
+          accessibilityLabel="Cancel payment"
+        >
+          <Ionicons name="close" size={19} color={colors.ink} />
+        </Pressable>
+        <Text style={styles.amountTopTitle}>Enter amount</Text>
+        <Pressable
+          style={styles.backBtn}
+          onPress={() => openScanner('amount')}
+          accessibilityLabel="Scan a different QR code"
+        >
+          <Ionicons name="qr-code-outline" size={18} color={colors.ink} />
+        </Pressable>
+      </View>
+
+      <View style={styles.payeeCard}>
+        <View style={styles.payeeBigAvatar}>
+          <Text style={styles.payeeBigInitials}>{initials}</Text>
+        </View>
+        <View style={styles.payeeCardText}>
+          <Text style={styles.payeeCardName} numberOfLines={1}>
+            {payeeName.trim() || upiId.toLowerCase() || 'Payee'}
+          </Text>
+          <Text style={styles.payeeCardSub} numberOfLines={1}>
+            {upiId.toLowerCase()}
+          </Text>
+        </View>
+        <Mascot size={40} expression="coin" />
+      </View>
+
+      <View style={styles.amountDisplay}>
+        <Text
+          style={[styles.amountBig, !validAmount && styles.amountBigZero]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+        >
+          {formatINR(amount, amountText.includes('.') ? 2 : 0)}
+        </Text>
+        <Text style={styles.amountHint}>
+          {amountFresh && validAmount
+            ? 'Amount from QR — tap digits to change'
+            : 'Tap digits to enter amount'}
+        </Text>
+      </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scrollRow}
+        style={styles.rowScroll}
+      >
+        {[50, 100, 200, 500, 1000].map((quick) => (
+          <Pressable
+            key={quick}
+            style={[styles.chip, amount === quick && styles.chipOn]}
+            onPress={() => {
+              feedback.select();
+              setAmountFresh(false);
+              setAmountText(String(quick));
+            }}
+          >
+            <Text
+              style={[styles.chipText, amount === quick && styles.chipTextOn]}
+            >
+              {formatINR(quick)}
+            </Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+
+      <View style={styles.keypad}>
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'].map(
+          (key) => (
+            <Pressable
+              key={key}
+              style={styles.key}
+              onPress={() => pressKey(key)}
+              accessibilityLabel={key === 'back' ? 'Delete digit' : key}
+            >
+              {key === 'back' ? (
+                <Ionicons name="backspace-outline" size={24} color={colors.ink} />
+              ) : (
+                <Text style={styles.keyText}>{key}</Text>
+              )}
+            </Pressable>
+          ),
+        )}
+      </View>
+
+      {!request.udhaarId && !request.billId ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollRow}
+          style={styles.rowScroll}
+        >
+          {expenseCategories.map((category) => {
+            const selected = category.id === categoryId;
+            return (
+              <Pressable
+                key={category.id}
+                style={[styles.chip, selected && styles.chipOn]}
+                onPress={() => {
+                  feedback.select();
+                  setCategoryId(category.id);
+                }}
+              >
+                <Text
+                  style={[styles.chipText, selected && styles.chipTextOn]}
+                >
+                  {category.name}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
+
+      <Field
+        label="Note (optional)"
+        value={note}
+        onChangeText={setNote}
+        placeholder="What is this payment for?"
+      />
+
+      {payingSelf ? (
+        <View style={styles.selfWarn}>
+          <Ionicons name="shield-outline" size={18} color={colors.red} />
+          <Text style={styles.selfWarnText}>
+            This is your own UPI ID. UPI apps may decline paying yourself
+            for security reasons — to test, pay another person or scan a
+            merchant QR instead.
+          </Text>
+        </View>
+      ) : null}
+
+      <PrimaryButton
+        label={validAmount ? `Pay ${formatINR(amount)}` : 'Pay'}
+        disabled={!canPay}
+        onPress={openAppPicker}
+      />
+      {openFailed ? (
+        <Text style={styles.hint}>
+          No UPI app opened on this device. Tap Pay and pick another app.
+        </Text>
+      ) : null}
+
+      <Pressable
+        style={styles.microLink}
+        onPress={() => {
+          feedback.select();
+          setStage('manual');
+        }}
+        accessibilityLabel="Pay to a different UPI ID manually"
+      >
+        <Text style={styles.microLinkText}>Pay to a different UPI ID</Text>
+      </Pressable>
+
+      <Text style={styles.footnote}>
+        Tap Pay, pick your UPI app, it opens ready to pay. PIN is entered
+        only in that app — Hisab never asks for it.
+      </Text>
+
+      {modals}
     </ScrollView>
   );
 }
@@ -914,4 +1073,36 @@ const styles = StyleSheet.create({
   noBtn: { alignItems: 'center', paddingVertical: 14 },
   noText: { fontSize: 14, fontWeight: '700', color: colors.muted },
   requestBody: { alignItems: 'stretch' },
+  amountTop: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    marginBottom: 16,
+  },
+  amountTopTitle: { fontSize: 16, fontWeight: '800', letterSpacing: -0.4, color: colors.text },
+  payeeCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 12,
+    backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: colors.border,
+    borderRadius: 22, padding: 15, marginBottom: 14,
+  },
+  payeeBigAvatar: {
+    width: 52, height: 52, borderRadius: 26, backgroundColor: colors.lime,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  payeeBigInitials: { fontSize: 17, fontWeight: '900', color: colors.ink },
+  payeeCardText: { flex: 1, minWidth: 0 },
+  payeeCardName: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3, color: colors.text },
+  payeeCardSub: { fontSize: 12.5, fontWeight: '500', color: colors.muted, marginTop: 2 },
+  amountDisplay: { alignItems: 'center', paddingVertical: 10, marginBottom: 8 },
+  amountBig: { fontSize: 54, fontWeight: '800', letterSpacing: -2, color: colors.text },
+  amountBigZero: { color: colors.faint },
+  amountHint: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 4 },
+  keypad: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginBottom: 14 },
+  key: {
+    width: '31.5%', backgroundColor: '#FFFFFF',
+    borderWidth: 1, borderColor: 'rgba(23,22,27,0.06)',
+    borderRadius: 16, paddingVertical: 12,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  keyText: { fontSize: 22, fontWeight: '700', color: colors.text },
+  microLink: { alignItems: 'center', paddingVertical: 13 },
+  microLinkText: { fontSize: 12.5, fontWeight: '700', color: colors.muted },
 });

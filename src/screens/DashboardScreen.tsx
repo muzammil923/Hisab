@@ -124,11 +124,13 @@ export function DashboardScreen({
   const daysLeft = Math.max(1, daysInMonth - now.getDate() + 1);
   const safePerDay = Math.max(0, (planBase - monthSpent) / daysLeft);
 
+  // Scanner is the hero feature (Muzammil, 18 Dec): big Scan & Pay
+  // card under Meet Hisu below. Manual "Pay to UPI ID" is a micro
+  // feature — only a small link in the More sheet, never equal billing.
   const quickActions = [
     { label: 'Add', icon: 'add', bg: colors.lime, fg: colors.ink, action: () => { feedback.addOpen(); onAdd(); } },
-    { label: 'Scan', icon: 'qr-code-outline', bg: colors.ink, fg: colors.lime, action: () => go('scan') },
-    { label: 'Send', icon: 'arrow-up', bg: colors.blue, fg: '#FFFFFF', action: () => go('pay') },
     { label: 'Udhaar', icon: 'time-outline', bg: colors.lavender, fg: colors.ink, action: () => go('udhaar') },
+    { label: 'History', icon: 'receipt-outline', bg: colors.paleBlue, fg: colors.ink, action: () => go('history') },
     { label: 'More', icon: 'grid', bg: '#EEEEF2', fg: colors.ink, action: () => { feedback.select(); setMoreOpen(true); } },
   ] as const;
 
@@ -196,6 +198,27 @@ export function DashboardScreen({
           <Mascot size={92} expression={tip.expression} />
         </View>
       </View>
+
+      {/* Scan & Pay — the hero action. Scan a QR and the amount
+          page opens by itself; Pay then redirects to the chosen app. */}
+      <Pressable
+        style={styles.scanHero}
+        onPress={() => go('scan')}
+        accessibilityLabel="Scan and pay any UPI QR code"
+      >
+        <View style={styles.scanHeroIcon}>
+          <Ionicons name="qr-code-outline" size={30} color={colors.lime} />
+        </View>
+        <View style={styles.scanHeroText}>
+          <Text style={styles.scanHeroTitle}>Scan &amp; Pay</Text>
+          <Text style={styles.scanHeroSub}>
+            Scan any UPI QR — amount page opens, tap Pay, done
+          </Text>
+        </View>
+        <View style={styles.scanHeroArrow}>
+          <Ionicons name="arrow-forward" size={17} color={colors.ink} />
+        </View>
+      </Pressable>
 
       {/* Total Balance */}
       <View style={styles.balanceCard}>
@@ -441,6 +464,14 @@ export function DashboardScreen({
             last={i === moreItems.length - 1}
           />
         ))}
+        <Pressable
+          style={styles.microPay}
+          onPress={() => go('pay')}
+          accessibilityLabel="Pay to a UPI ID manually"
+        >
+          <Text style={styles.microPayText}>No QR? Pay to UPI ID</Text>
+          <Ionicons name="chevron-forward" size={13} color={colors.muted} />
+        </Pressable>
       </SheetModal>
     </ScrollView>
   );
@@ -486,6 +517,27 @@ const styles = StyleSheet.create({
   },
   sayHiText: { color: '#FFFFFF', fontSize: 11.5, fontWeight: '800' },
   meetMascot: {},
+  scanHero: {
+    flexDirection: 'row', alignItems: 'center', gap: 14,
+    backgroundColor: colors.lime, borderRadius: 24,
+    paddingVertical: 18, paddingHorizontal: 17, marginBottom: 12,
+  },
+  scanHeroIcon: {
+    width: 58, height: 58, borderRadius: 19, backgroundColor: colors.ink,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  scanHeroText: { flex: 1, minWidth: 0 },
+  scanHeroTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, color: colors.ink },
+  scanHeroSub: { fontSize: 12.5, fontWeight: '600', color: 'rgba(23,22,27,0.62)', lineHeight: 17, marginTop: 3 },
+  scanHeroArrow: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: '#FFFFFF',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  microPay: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    gap: 4, paddingVertical: 14,
+  },
+  microPayText: { fontSize: 12.5, fontWeight: '700', color: colors.muted },
   balanceCard: {
     backgroundColor: colors.ink, borderRadius: 24, padding: 18,
     overflow: 'hidden', marginBottom: 12,
