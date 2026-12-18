@@ -8,3 +8,6 @@ web-build/
 
 # Generated binary assets (scripts/generate-assets.js, runs on postinstall)
 assets/*.png
+
+# Chunked preview deploy output (scripts/prepare-web-deploy.js)
+deploy-web/

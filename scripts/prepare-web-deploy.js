@@ -1,0 +1,108 @@
+// Prepare the chunked Vercel preview deploy from `dist/` (expo web export).
+//
+// Why: the preview is deployed by uploading small text files, so the JS
+// bundle is split into 80k chunks that index.html fetches, joins and evals,
+// and the Ionicons font is inlined as a data URI.
+//
+// IMPORTANT: the font asset reference in the bundle is a quoted absolute
+// path ("/assets/.../Ionicons.<hash>.ttf"). The WHOLE quoted string must
+// be replaced with the data URI. Replacing only the path portion leaves a
+// leading "/" ("/data:font/ttf;base64,..."), which is an invalid URL —
+// the font silently fails to load and every icon renders broken.
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '..');
+const dist = path.join(root, 'dist');
+const out = path.join(root, 'deploy-web');
+
+function findFile(dir, pred) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const hit = findFile(p, pred);
+      if (hit) return hit;
+    } else if (pred(entry.name)) return p;
+  }
+  return null;
+}
+
+const bundlePath = findFile(dist, (n) => n.endsWith('.js'));
+const fontPath = findFile(dist, (n) => n.endsWith('.ttf'));
+if (!bundlePath || !fontPath) {
+  throw new Error('Run `npx expo export --platform web` first (dist/ incomplete).');
+}
+
+let bundle = fs.readFileSync(bundlePath, 'utf8');
+const fontUri =
+  'data:font/ttf;base64,' + fs.readFileSync(fontPath).toString('base64');
+
+// Replace the entire quoted asset path, including its leading slash.
+const assetRef = /"\/assets\/[^"]+\.ttf"/g;
+const matches = bundle.match(assetRef) || [];
+if (matches.length === 0) {
+  throw new Error('Ionicons font reference not found in bundle; refusing to deploy.');
+}
+bundle = bundle.replace(assetRef, JSON.stringify(fontUri));
+
+if (bundle.includes('"/data:') || bundle.includes("'/data:")) {
+  throw new Error('Font data URI has a leading slash; icons would break. Aborting.');
+}
+if (!bundle.includes('"data:font/ttf;base64,')) {
+  throw new Error('Font was not inlined as a data URI. Aborting.');
+}
+
+fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(path.join(out, 'chunks'), { recursive: true });
+
+const CHUNK = 80000;
+const parts = [];
+for (let i = 0; i < bundle.length; i += CHUNK) parts.push(bundle.slice(i, i + CHUNK));
+parts.forEach((part, i) => {
+  fs.writeFileSync(
+    path.join(out, 'chunks', String(i).padStart(2, '0') + '.txt'),
+    part,
+  );
+});
+
+const index = `<!doctype html><html lang="en"><head><meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"/>
+<title>Hisab</title>
+<meta name="theme-color" content="#B9E62E"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="Hisab"/>
+<link rel="icon" type="image/png" href="/icon-192.png"/>
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png"/>
+<link rel="manifest" href="/manifest.webmanifest"/>
+<style id="expo-reset">html,body{height:100%}body{overflow:hidden}#root{display:flex;height:100%;flex:1}</style>
+</head><body><noscript>You need to enable JavaScript to run this app.</noscript>
+<div id="root"></div>
+<script>
+(async()=>{const n=${parts.length};const parts=await Promise.all(Array.from({length:n},(_,i)=>fetch('chunks/'+String(i).padStart(2,'0')+'.txt').then(r=>r.text())));eval(parts.join(''));})();
+</script></body></html>
+`;
+fs.writeFileSync(path.join(out, 'index.html'), index);
+
+const manifest = {
+  name: 'Hisab',
+  short_name: 'Hisab',
+  start_url: '/',
+  display: 'standalone',
+  background_color: '#B9E62E',
+  theme_color: '#B9E62E',
+  icons: [
+    { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+    { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+  ],
+};
+fs.writeFileSync(path.join(out, 'manifest.webmanifest'), JSON.stringify(manifest));
+
+for (const name of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+  fs.copyFileSync(path.join(root, 'assets', name), path.join(out, name));
+}
+
+console.log(
+  `deploy-web ready: ${parts.length} chunks, font inlined (${fontUri.length} chars), icons + manifest copied`,
+);
