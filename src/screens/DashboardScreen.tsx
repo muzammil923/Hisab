@@ -181,6 +181,7 @@ export function DashboardScreen({
   };
 
   const quickActions = [
+    { label: 'Pay UPI', icon: 'qr-code-outline', screen: 'pay', bg: colors.green },
     { label: 'History', icon: 'time-outline', screen: 'history', bg: colors.blue },
     { label: 'Budgets', icon: 'pie-chart-outline', screen: 'budgets', bg: colors.lime },
     { label: 'Bills', icon: 'receipt-outline', screen: 'bills', bg: colors.lavender },

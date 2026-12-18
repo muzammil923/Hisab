@@ -29,6 +29,7 @@ import {
 } from '../feedback';
 import { useHisab } from '../store';
 import { colors } from '../theme';
+import { isValidUpiId } from '../upi';
 
 const ONEGUY_URL = 'https://www.oneguy.in/for-connectors';
 
@@ -81,6 +82,8 @@ export function ProfileScreen({
   const [languageOpen, setLanguageOpen] = useState(false);
   const [pinOpen, setPinOpen] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [upiOpen, setUpiOpen] = useState(false);
+  const [upiInput, setUpiInput] = useState('');
 
   useEffect(() => {
     initFeedback().then(setFeedbackOn).catch(() => undefined);
@@ -192,6 +195,13 @@ export function ProfileScreen({
       <SectionTitle title="Your hisab" />
       <View style={styles.group}>
         <MenuRow
+          icon="qr-code-outline"
+          iconBg={colors.green}
+          iconFg={colors.greenDark}
+          label="Pay via UPI"
+          onPress={() => onNavigate('pay')}
+        />
+        <MenuRow
           icon="wallet-outline"
           iconBg={colors.lavender}
           iconFg={colors.ink}
@@ -250,6 +260,17 @@ export function ProfileScreen({
           onPress={() => {
             setNameInput(settings.name ?? '');
             setNameOpen(true);
+          }}
+        />
+        <MenuRow
+          icon="at-outline"
+          iconBg={colors.lavender}
+          iconFg={colors.ink}
+          label="My UPI ID"
+          value={settings.ownUpiId ?? 'Not set'}
+          onPress={() => {
+            setUpiInput(settings.ownUpiId ?? '');
+            setUpiOpen(true);
           }}
         />
         <MenuRow
@@ -348,6 +369,33 @@ export function ProfileScreen({
           <Ionicons name="arrow-forward" size={13} color={colors.ink} />
         </Pressable>
       </View>
+
+      {/* My UPI ID */}
+      <SheetModal
+        visible={upiOpen}
+        title="My UPI ID"
+        onClose={() => setUpiOpen(false)}
+      >
+        <Text style={styles.modalText}>
+          Used for Request via UPI links and QR codes, so people can pay
+          you directly. Hisab never asks for your UPI PIN.
+        </Text>
+        <Field
+          label="Your UPI ID"
+          value={upiInput}
+          onChangeText={(t) => setUpiInput(t.trim())}
+          placeholder="yourname@okhdfcbank"
+        />
+        <PrimaryButton
+          label="Save UPI ID"
+          disabled={!isValidUpiId(upiInput)}
+          onPress={() => {
+            updateSettings({ ownUpiId: upiInput.toLowerCase() });
+            feedback.success();
+            setUpiOpen(false);
+          }}
+        />
+      </SheetModal>
 
       {/* Premium */}
       <SheetModal

@@ -45,6 +45,7 @@ import {
   type Transaction,
 } from '../store';
 import { colors, formatINR } from '../theme';
+import type { UpiPayRequest } from '../upi';
 
 /**
  * MoreScreens — Accounts, Budgets, Bills, Goals, History, Reports.
@@ -54,6 +55,7 @@ import { colors, formatINR } from '../theme';
 type ScreenProps = {
   onBack: () => void;
   onEditTransaction?: (tx: Transaction) => void;
+  onPayUpi?: (request: UpiPayRequest) => void;
 };
 type ChipOption = { label: string; value: string };
 
@@ -838,7 +840,7 @@ const BILL_FREQUENCIES: ChipOption[] = [
   { label: 'Yearly', value: 'yearly' },
 ];
 
-export function BillsScreen({ onBack }: ScreenProps) {
+export function BillsScreen({ onBack, onPayUpi }: ScreenProps) {
   const hisab = useHisab();
   const data = hisab.data;
   const bills = data.bills;
@@ -1007,6 +1009,24 @@ export function BillsScreen({ onBack }: ScreenProps) {
             >
               {isIncome ? 'Mark received' : 'Mark paid'}
             </Text>
+          </Pressable>
+        ) : null}
+        {bill.active !== false && !isIncome && onPayUpi ? (
+          <Pressable
+            style={styles.payUpiBtn}
+            onPress={() =>
+              onPayUpi({
+                billId: bill.id,
+                payeeName: bill.name,
+                amount: num(bill.amount),
+                note: bill.name,
+                categoryId: bill.categoryId,
+                accountId: bill.accountId,
+              })
+            }
+          >
+            <Ionicons name="qr-code-outline" size={16} color={colors.ink} />
+            <Text style={styles.payUpiBtnText}>Pay via UPI</Text>
           </Pressable>
         ) : null}
       </Pressable>
@@ -2160,6 +2180,20 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   billOverdue: { backgroundColor: 'rgba(224,49,49,0.05)' },
+  payUpiBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    marginLeft: 47,
+    backgroundColor: colors.lavender,
+    borderRadius: 999,
+    paddingVertical: 7,
+    paddingHorizontal: 13,
+  },
+  payUpiBtnText: { fontSize: 13, fontWeight: '800', color: colors.ink },
   markBtn: {
     flexDirection: 'row',
     alignItems: 'center',

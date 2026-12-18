@@ -57,6 +57,18 @@ text-only.
   category chips, account picker, date shortcuts, note with voice
   input on web (SpeechRecognition, English/Malayalam) and typed note
   everywhere else.
+- **Pay via UPI (Level 1 — UPI Intent)** — pay anyone by UPI ID from
+  Dashboard quick actions or Profile; amount, note, account and
+  category pre-filled into a standard `upi://pay` link that opens
+  GPay/PhonePe/Paytm, where the PIN is entered. QR code + copyable
+  payment link for scanning/sharing, recent payees for one-tap refill,
+  paste a UPI QR payload to auto-fill. Udhaar "I owe" entries and due
+  bills get Pay via UPI buttons; udhaar owed to you and pending income
+  get Request via UPI (shareable link/QR using your own UPI ID from
+  Profile). Hisab never asks for a UPI PIN, and because UPI intent has
+  no reliable success callback, the expense/settlement is logged only
+  after you confirm the payment completed. Camera QR scanning arrives
+  with the native build.
 - **Profile & settings** — edit name, English/മലയാളം key labels,
   4-digit PIN app lock, reminders toggle, Sound & Haptics toggle,
   premium plan toggle, reset data, OneGuy promo.
@@ -103,6 +115,7 @@ they do not run in Expo Go.
 
 ## Roadmap
 
-- Home-screen widgets (native build), Android GPay/PhonePe
+- Camera QR scanning for UPI payments (native build), home-screen
+  widgets (native build), Android GPay/PhonePe
   notification auto-popup, iOS share-sheet OCR
 - Native speech-to-text, Supabase sync/backup, family shared hisab

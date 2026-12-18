@@ -15,11 +15,13 @@ import {
   HistoryScreen,
   ReportsScreen,
 } from './src/screens/MoreScreens';
+import { PayUpiScreen } from './src/screens/PayUpiScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { StatisticsScreen } from './src/screens/StatisticsScreen';
 import { UdhaarScreen } from './src/screens/UdhaarScreen';
 import { HisabProvider, useHisab, type Transaction } from './src/store';
 import { colors } from './src/theme';
+import type { UpiPayRequest } from './src/upi';
 
 type SubScreen =
   | 'accounts'
@@ -109,10 +111,22 @@ function Shell() {
   const [tab, setTab] = useState<Tab>('home');
   const [sub, setSub] = useState<SubScreen>(null);
   const [adding, setAdding] = useState(false);
+  const [payRequest, setPayRequest] = useState<UpiPayRequest | null>(null);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [unlocked, setUnlocked] = useState(false);
 
+  const startPay = (request: UpiPayRequest) => {
+    setAdding(false);
+    setEditing(null);
+    setSub(null);
+    setPayRequest(request);
+  };
+
   const navigate = (screen: string) => {
+    if (screen === 'pay') {
+      startPay({});
+      return;
+    }
     if (
       screen === 'accounts' ||
       screen === 'budgets' ||
@@ -151,7 +165,17 @@ function Shell() {
   return (
     <>
       <View style={styles.body}>
-        {adding || editing ? (
+        {payRequest ? (
+          <PayUpiScreen
+            request={payRequest}
+            onBack={() => setPayRequest(null)}
+            onDone={() => {
+              setPayRequest(null);
+              setSub(null);
+              setTab('home');
+            }}
+          />
+        ) : adding || editing ? (
           <AddExpenseScreen
             initial={editing}
             onClose={closeAdd}
@@ -169,7 +193,7 @@ function Shell() {
         ) : sub === 'budgets' ? (
           <BudgetsScreen onBack={() => setSub(null)} />
         ) : sub === 'bills' ? (
-          <BillsScreen onBack={() => setSub(null)} />
+          <BillsScreen onBack={() => setSub(null)} onPayUpi={startPay} />
         ) : sub === 'goals' ? (
           <GoalsScreen onBack={() => setSub(null)} />
         ) : sub === 'history' ? (
@@ -184,7 +208,7 @@ function Shell() {
         ) : tab === 'stats' ? (
           <StatisticsScreen onNavigate={navigate} />
         ) : tab === 'udhaar' ? (
-          <UdhaarScreen onNavigate={navigate} />
+          <UdhaarScreen onNavigate={navigate} onPayUpi={startPay} />
         ) : (
           <ProfileScreen onNavigate={navigate} />
         )}
@@ -192,11 +216,13 @@ function Shell() {
       <NavBar
         active={tab}
         onTab={(next) => {
+          setPayRequest(null);
           closeAdd();
           setSub(null);
           setTab(next);
         }}
         onAdd={() => {
+          setPayRequest(null);
           setEditing(null);
           setAdding(true);
         }}

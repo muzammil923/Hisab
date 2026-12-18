@@ -32,6 +32,8 @@ import {
   type UdhaarEntry,
 } from '../store';
 import { colors, formatINR } from '../theme';
+import type { UpiPayRequest } from '../upi';
+import { RequestUpiSheet } from './PayUpiScreen';
 
 type Direction = 'theyOwe' | 'iOwe';
 
@@ -80,8 +82,11 @@ async function openWhatsApp(phone: string | undefined, message: string) {
   }
 }
 
-export function UdhaarScreen(_props: {
-  onNavigate?: (...args: any[]) => void;
+export function UdhaarScreen({
+  onPayUpi,
+}: {
+  onNavigate?: (screen: string) => void;
+  onPayUpi: (request: UpiPayRequest) => void;
 }) {
   const {
     data,
@@ -100,6 +105,7 @@ export function UdhaarScreen(_props: {
   const [addOpen, setAddOpen] = useState(false);
   const [addName, setAddName] = useState('');
   const [addPhone, setAddPhone] = useState('');
+  const [addUpiId, setAddUpiId] = useState('');
   const [addAmount, setAddAmount] = useState('');
   const [addNote, setAddNote] = useState('');
   const [addError, setAddError] = useState('');
@@ -109,6 +115,8 @@ export function UdhaarScreen(_props: {
   const [payAmount, setPayAmount] = useState('');
   const [editName, setEditName] = useState('');
   const [editPhone, setEditPhone] = useState('');
+  const [editUpiId, setEditUpiId] = useState('');
+  const [request, setRequest] = useState<{ amount: number; note: string } | null>(null);
   const [editAmount, setEditAmount] = useState('');
   const [editNote, setEditNote] = useState('');
   const [detailError, setDetailError] = useState('');
@@ -165,6 +173,7 @@ export function UdhaarScreen(_props: {
     setPayAmount('');
     setEditName(entry.name);
     setEditPhone(entry.phone ?? '');
+    setEditUpiId(entry.upiId ?? '');
     setEditAmount(String(entry.amount));
     setEditNote(entry.note ?? '');
     setDetailError('');
@@ -184,6 +193,7 @@ export function UdhaarScreen(_props: {
       id: uid(),
       name: addName.trim(),
       phone: addPhone.trim() ? addPhone.trim() : undefined,
+      upiId: addUpiId.trim() ? addUpiId.trim().toLowerCase() : undefined,
       amount,
       note: addNote.trim() ? addNote.trim() : undefined,
       direction,
@@ -193,6 +203,7 @@ export function UdhaarScreen(_props: {
     });
     setAddName('');
     setAddPhone('');
+    setAddUpiId('');
     setAddAmount('');
     setAddNote('');
     setAddError('');
@@ -228,6 +239,7 @@ export function UdhaarScreen(_props: {
       ...selected,
       name: editName.trim(),
       phone: editPhone.trim() ? editPhone.trim() : undefined,
+      upiId: editUpiId.trim() ? editUpiId.trim().toLowerCase() : undefined,
       amount,
       note: editNote.trim() ? editNote.trim() : undefined,
     });
@@ -594,6 +606,12 @@ export function UdhaarScreen(_props: {
           keyboardType="phone-pad"
         />
         <Field
+          label="UPI ID (optional, for Pay via UPI)"
+          value={addUpiId}
+          onChangeText={(t) => setAddUpiId(t.trim())}
+          placeholder="name@okhdfcbank"
+        />
+        <Field
           label="Amount"
           value={addAmount}
           onChangeText={setAddAmount}
@@ -693,6 +711,39 @@ export function UdhaarScreen(_props: {
                 />
                 <PrimaryButton label="Add Payment" onPress={submitPayment} />
 
+                {selected.direction === 'iOwe' ? (
+                  <Pressable
+                    style={styles.payUpiBtn}
+                    onPress={() => {
+                      setSelectedId(null);
+                      onPayUpi({
+                        udhaarId: selected.id,
+                        upiId: selected.upiId,
+                        payeeName: selected.name,
+                        amount: udhaarRemaining(selected),
+                        note: `Udhaar repayment to ${selected.name}`,
+                      });
+                    }}
+                  >
+                    <Ionicons name="qr-code-outline" size={16} color={colors.ink} />
+                    <Text style={styles.payUpiText}>
+                      Pay {formatINR(udhaarRemaining(selected))} via UPI
+                    </Text>
+                  </Pressable>
+                ) : (
+                  <Pressable
+                    style={styles.payUpiBtn}
+                    onPress={() =>
+                      setRequest({
+                        amount: udhaarRemaining(selected),
+                        note: `Udhaar repayment from ${selected.name}`,
+                      })
+                    }
+                  >
+                    <Ionicons name="qr-code-outline" size={16} color={colors.ink} />
+                    <Text style={styles.payUpiText}>Request via UPI</Text>
+                  </Pressable>
+                )}
                 <Pressable
                   style={styles.whatsappBtn}
                   onPress={() =>
@@ -718,6 +769,12 @@ export function UdhaarScreen(_props: {
                   value={editPhone}
                   onChangeText={setEditPhone}
                   keyboardType="phone-pad"
+                />
+                <Field
+                  label="UPI ID (optional)"
+                  value={editUpiId}
+                  onChangeText={(t) => setEditUpiId(t.trim())}
+                  placeholder="name@okhdfcbank"
                 />
                 <Field
                   label="Amount"
@@ -825,6 +882,20 @@ export function UdhaarScreen(_props: {
               ) : null}
             </View>
             <PrimaryButton label="Mark Received" onPress={markReceived} />
+            <Pressable
+              style={styles.payUpiBtn}
+              onPress={() =>
+                setRequest({
+                  amount: selectedPending.amount,
+                  note: selectedPending.project
+                    ? `${selectedPending.client} · ${selectedPending.project}`
+                    : selectedPending.client,
+                })
+              }
+            >
+              <Ionicons name="qr-code-outline" size={16} color={colors.ink} />
+              <Text style={styles.payUpiText}>Request via UPI</Text>
+            </Pressable>
 
             <Text style={styles.modalLabel}>Edit</Text>
             <Field label="Client" value={eClient} onChangeText={setEClient} />
@@ -852,6 +923,14 @@ export function UdhaarScreen(_props: {
           </>
         ) : null}
       </SheetModal>
+
+      <RequestUpiSheet
+        visible={request !== null}
+        amount={request?.amount ?? 0}
+        note={request?.note ?? ''}
+        onClose={() => setRequest(null)}
+        onSetOwnUpiId={() => undefined}
+      />
     </ScrollView>
   );
 }
@@ -1028,6 +1107,17 @@ const styles = StyleSheet.create({
   historyDate: { fontSize: 12, fontWeight: '600', color: colors.muted },
   historyAmount: { fontSize: 12, fontWeight: '800', color: colors.text },
   emptyText: { fontSize: 12, fontWeight: '600', color: colors.muted },
+  payUpiBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: colors.lime,
+    borderRadius: 16,
+    paddingVertical: 14,
+    marginTop: 12,
+  },
+  payUpiText: { color: colors.ink, fontSize: 14, fontWeight: '800' },
   whatsappBtn: {
     flexDirection: 'row',
     alignItems: 'center',

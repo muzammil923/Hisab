@@ -90,6 +90,8 @@ export interface UdhaarEntry {
   id: string;
   name: string;
   phone?: string;
+  /** Payee UPI ID for "Pay via UPI" (iOwe entries). */
+  upiId?: string;
   direction: 'theyOwe' | 'iOwe';
   amount: number;
   /** yyyy-mm-dd */
@@ -124,6 +126,17 @@ export interface Settings {
   pin: string | null;
   reminders: boolean;
   premium: boolean;
+  /** User's own UPI ID, used for "Request via UPI" links/QR. */
+  ownUpiId?: string;
+}
+
+/** A payee the user has paid via UPI before, for one-tap refill. */
+export interface RecentPayee {
+  upiId: string;
+  name?: string;
+  /** yyyy-mm-dd of last payment */
+  lastPaid: string;
+  lastAmount?: number;
 }
 
 export interface HisabData {
@@ -136,6 +149,7 @@ export interface HisabData {
   pendingIncome: PendingIncome[];
   goals: Goal[];
   settings: Settings;
+  recentPayees: RecentPayee[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -483,6 +497,7 @@ export function seedData(): HisabData {
       reminders: true,
       premium: false,
     },
+    recentPayees: [],
   };
 }
 
@@ -519,6 +534,7 @@ function normalizeData(raw: unknown): HisabData | null {
     pendingIncome,
     goals,
     settings,
+    recentPayees,
   } = raw;
   if (
     !Array.isArray(accounts) ||
@@ -663,11 +679,13 @@ function normalizeData(raw: unknown): HisabData | null {
       });
     }
     const phone = optStr(u.phone);
+    const upiId = optStr(u.upiId);
     const note = optStr(u.note);
     normUdhaar.push({
       id: u.id,
       name: u.name,
       ...(phone ? { phone } : {}),
+      ...(upiId ? { upiId } : {}),
       direction: u.direction === 'iOwe' ? 'iOwe' : 'theyOwe',
       amount: u.amount,
       date: u.date,
@@ -734,7 +752,24 @@ function normalizeData(raw: unknown): HisabData | null {
       pin: isStr(settings.pin) && settings.pin !== '' ? settings.pin : null,
       reminders: settings.reminders !== false,
       premium: settings.premium === true,
+      ...(optStr(settings.ownUpiId)
+        ? { ownUpiId: optStr(settings.ownUpiId) }
+        : {}),
     },
+    recentPayees: Array.isArray(recentPayees)
+      ? recentPayees
+          .filter(
+            (r): r is Record<string, unknown> =>
+              isRecord(r) && isStr(r.upiId) && r.upiId.includes('@'),
+          )
+          .map((r) => ({
+            upiId: r.upiId as string,
+            ...(optStr(r.name) ? { name: optStr(r.name) } : {}),
+            lastPaid: isStr(r.lastPaid) ? r.lastPaid : todayISO(),
+            ...(isNum(r.lastAmount) ? { lastAmount: r.lastAmount } : {}),
+          }))
+          .slice(0, 12)
+      : [],
   };
 }
 
@@ -765,6 +800,24 @@ export interface HisabStore {
   deleteGoal: (id: string) => void;
   addToGoal: (id: string, amount: number) => void;
   updateSettings: (patch: Partial<Settings>) => void;
+  /** Record a confirmed UPI payment: expense tx + recent payee. */
+  recordUpiPayment: (input: {
+    upiId: string;
+    payeeName?: string;
+    amount: number;
+    categoryId: string;
+    accountId: string;
+    note?: string;
+  }) => void;
+  /** Confirmed UPI payment towards an iOwe udhaar entry. */
+  recordUdhaarUpiPayment: (
+    id: string,
+    amount: number,
+    accountId: string,
+    upiId?: string,
+  ) => void;
+  /** Confirmed UPI payment of a bill (marks paid + expense tx). */
+  recordBillUpiPayment: (id: string, accountId: string) => void;
   importData: (json: string) => boolean;
   exportData: () => string;
   resetData: () => void;
@@ -1137,6 +1190,138 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
     [update],
   );
 
+
+  const recordUpiPayment = useCallback(
+    (input: {
+      upiId: string;
+      payeeName?: string;
+      amount: number;
+      categoryId: string;
+      accountId: string;
+      note?: string;
+    }) => {
+      if (input.amount <= 0) return;
+      const upiId = input.upiId.trim().toLowerCase();
+      update((prev) => {
+        const transaction: Transaction = {
+          id: uid(),
+          type: 'expense',
+          amount: input.amount,
+          categoryId: input.categoryId,
+          accountId: input.accountId,
+          date: todayISO(),
+          note:
+            input.note?.trim() ||
+            `UPI to ${input.payeeName?.trim() || upiId}`,
+          paymentMode: 'UPI',
+        };
+        const payee: RecentPayee = {
+          upiId,
+          ...(input.payeeName?.trim()
+            ? { name: input.payeeName.trim() }
+            : {}),
+          lastPaid: todayISO(),
+          lastAmount: input.amount,
+        };
+        return {
+          ...prev,
+          transactions: [transaction, ...prev.transactions],
+          recentPayees: [
+            payee,
+            ...prev.recentPayees.filter((r) => r.upiId !== upiId),
+          ].slice(0, 12),
+        };
+      });
+    },
+    [update],
+  );
+
+  const recordUdhaarUpiPayment = useCallback(
+    (id: string, amount: number, accountId: string, upiId?: string) => {
+      if (amount <= 0) return;
+      update((prev) => {
+        const entry = prev.udhaar.find((u) => u.id === id);
+        if (!entry || entry.settled) return prev;
+        const paid = Math.min(amount, udhaarRemaining(entry));
+        if (paid <= 0) return prev;
+        const cleanUpi = upiId?.trim().toLowerCase();
+        const payments = [
+          ...entry.payments,
+          { id: uid(), amount: paid, date: todayISO(), note: 'Paid via UPI' },
+        ];
+        const next: UdhaarEntry = {
+          ...entry,
+          payments,
+          ...(cleanUpi ? { upiId: cleanUpi } : {}),
+        };
+        const transaction: Transaction = {
+          id: uid(),
+          type: 'expense',
+          amount: paid,
+          categoryId: 'other',
+          accountId,
+          date: todayISO(),
+          note: `Udhaar repaid · ${entry.name}`,
+          paymentMode: 'UPI',
+        };
+        const recentPayees = cleanUpi
+          ? [
+              {
+                upiId: cleanUpi,
+                name: entry.name,
+                lastPaid: todayISO(),
+                lastAmount: paid,
+              },
+              ...prev.recentPayees.filter((r) => r.upiId !== cleanUpi),
+            ].slice(0, 12)
+          : prev.recentPayees;
+        return {
+          ...prev,
+          transactions: [transaction, ...prev.transactions],
+          udhaar: prev.udhaar.map((u) =>
+            u.id === id
+              ? { ...next, settled: udhaarRemaining(next) <= 0 }
+              : u,
+          ),
+          recentPayees,
+        };
+      });
+    },
+    [update],
+  );
+
+  const recordBillUpiPayment = useCallback(
+    (id: string, accountId: string) => {
+      update((prev) => {
+        const bill = prev.bills.find((b) => b.id === id);
+        if (!bill || bill.kind !== 'bill') return prev;
+        const today = todayISO();
+        const transaction: Transaction = {
+          id: uid(),
+          type: 'expense',
+          amount: bill.amount,
+          categoryId: bill.categoryId,
+          accountId,
+          date: today,
+          note: bill.name,
+          paymentMode: 'UPI',
+        };
+        let nextDue = nextDueAfter(bill.nextDue, bill.frequency);
+        while (nextDue <= today) {
+          nextDue = nextDueAfter(nextDue, bill.frequency);
+        }
+        return {
+          ...prev,
+          transactions: [transaction, ...prev.transactions],
+          bills: prev.bills.map((b) =>
+            b.id === id ? { ...b, nextDue, lastPaid: today } : b,
+          ),
+        };
+      });
+    },
+    [update],
+  );
+
   const importData = useCallback((json: string): boolean => {
     try {
       const parsed = normalizeData(JSON.parse(json));
@@ -1183,6 +1368,9 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
       deleteGoal,
       addToGoal,
       updateSettings,
+      recordUpiPayment,
+      recordUdhaarUpiPayment,
+      recordBillUpiPayment,
       importData,
       exportData,
       resetData,
@@ -1210,6 +1398,9 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
       deleteGoal,
       addToGoal,
       updateSettings,
+      recordUpiPayment,
+      recordUdhaarUpiPayment,
+      recordBillUpiPayment,
       importData,
       exportData,
       resetData,
