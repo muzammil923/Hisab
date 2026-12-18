@@ -91,6 +91,11 @@ export function PayUpiScreen({
   const validId = isValidUpiId(upiId);
   const validAmount = Number.isFinite(amount) && amount > 0;
   const canPay = validId && validAmount && !!accountId;
+  // UPI apps decline payments to your own UPI ID for security
+  // (Muzammil hit this testing ₹1 to himself in PhonePe).
+  const ownUpiId = (data.settings.ownUpiId ?? '').trim().toLowerCase();
+  const payingSelf =
+    validId && ownUpiId.length > 0 && upiId.trim().toLowerCase() === ownUpiId;
 
   const upiUrl = useMemo(
     () =>
@@ -352,6 +357,17 @@ export function PayUpiScreen({
         </>
       ) : null}
 
+      {payingSelf ? (
+        <View style={styles.selfWarn}>
+          <Ionicons name="shield-outline" size={18} color={colors.red} />
+          <Text style={styles.selfWarnText}>
+            This is your own UPI ID. UPI apps may decline paying yourself
+            for security reasons — to test, pay another person or scan a
+            merchant QR instead.
+          </Text>
+        </View>
+      ) : null}
+
       <PrimaryButton
         label={
           validAmount ? `Pay ${formatINR(amount)} via UPI` : 'Pay via UPI'
@@ -503,6 +519,12 @@ export function PayUpiScreen({
             );
           })}
         </View>
+        {payingSelf ? (
+          <Text style={styles.pickerError}>
+            Heads up: this is your own UPI ID — the app may decline it for
+            security. Test with another person or a merchant QR.
+          </Text>
+        ) : null}
         {pickerError ? <Text style={styles.pickerError}>{pickerError}</Text> : null}
         <Pressable style={styles.copyBtn} onPress={() => void copyLink()}>
           <Ionicons
@@ -693,6 +715,22 @@ const styles = StyleSheet.create({
   scanText: { flex: 1 },
   scanTitle: { fontSize: 15.5, fontWeight: '800', color: colors.text },
   scanSub: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 2, lineHeight: 16 },
+  selfWarn: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 9,
+    backgroundColor: '#FDECEC',
+    borderRadius: 16,
+    padding: 13,
+    marginBottom: 14,
+  },
+  selfWarnText: {
+    flex: 1,
+    fontSize: 12.5,
+    fontWeight: '600',
+    lineHeight: 17,
+    color: '#8A1F1F',
+  },
   error: { fontSize: 12, fontWeight: '600', color: colors.red, marginTop: -8, marginBottom: 12 },
   hint: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 10, lineHeight: 17 },
   label: { fontSize: 12, fontWeight: '700', color: colors.muted, marginBottom: 8 },
