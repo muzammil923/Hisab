@@ -18,7 +18,9 @@ import {
   SheetModal,
   confirmAction,
 } from '../components/forms';
+import { HisuSays, Mascot } from '../components/Mascot';
 import { ScreenHeader, Segmented } from '../components/ui';
+import { HISU_TAGLINE } from '../hisu';
 import { feedback } from '../feedback';
 import {
   daysAgoISO,
@@ -36,6 +38,7 @@ import type { UpiPayRequest } from '../upi';
 import { RequestUpiSheet } from './PayUpiScreen';
 
 type Direction = 'theyOwe' | 'iOwe';
+type Filter = 'all' | Direction;
 
 const avatarTones = [
   { bg: colors.lavender, fg: colors.ink },
@@ -61,7 +64,7 @@ function isOverdue(entry: UdhaarEntry): boolean {
 function reminderMessage(entry: UdhaarEntry): string {
   const remaining = formatINR(udhaarRemaining(entry));
   return entry.direction === 'theyOwe'
-    ? `Hi ${entry.name}, gentle reminder about the ${remaining} pending. Please settle when convenient. Thank you!`
+    ? `Hi ${entry.name}, gentle reminder about the ${remaining} pending. Please settle when convenient. Thank you!\n\n— via Hisab. ${HISU_TAGLINE}`
     : `Hi ${entry.name}, I owe you ${remaining}. I will settle it soon. Thank you for your patience!`;
 }
 
@@ -99,7 +102,9 @@ export function UdhaarScreen({
     markPendingReceived,
   } = useHisab();
 
-  const [direction, setDirection] = useState<Direction>('theyOwe');
+  const [filter, setFilter] = useState<Filter>('all');
+  const [addDirection, setAddDirection] = useState<Direction>('theyOwe');
+  const direction: Direction = filter === 'iOwe' ? 'iOwe' : 'theyOwe';
 
   // Add udhaar modal
   const [addOpen, setAddOpen] = useState(false);
@@ -138,8 +143,11 @@ export function UdhaarScreen({
   const [pendingDetailError, setPendingDetailError] = useState('');
 
   const entries = useMemo(
-    () => data.udhaar.filter((e) => e.direction === direction),
-    [data.udhaar, direction],
+    () =>
+      data.udhaar
+        .filter((e) => filter === 'all' || e.direction === filter)
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [data.udhaar, filter],
   );
   const openEntries = entries.filter((e) => !e.settled);
   const settledEntries = entries.filter((e) => e.settled);
@@ -196,7 +204,7 @@ export function UdhaarScreen({
       upiId: addUpiId.trim() ? addUpiId.trim().toLowerCase() : undefined,
       amount,
       note: addNote.trim() ? addNote.trim() : undefined,
-      direction,
+      direction: addDirection,
       date: todayISO(),
       payments: [],
       settled: false,
@@ -381,8 +389,8 @@ export function UdhaarScreen({
     const remaining = udhaarRemaining(entry);
     const overdue = isOverdue(entry);
     const detailParts = [
+      `${formatDate(entry.date)} • ${entry.direction === 'theyOwe' ? 'Lent' : 'Borrowed'}`,
       entry.note?.trim() ? entry.note.trim() : null,
-      `Since ${formatDate(entry.date)}`,
       paid > 0 && !entry.settled
         ? `${formatINR(paid)} paid of ${formatINR(entry.amount)}`
         : null,
@@ -399,7 +407,7 @@ export function UdhaarScreen({
       >
         <View style={[styles.avatar, { backgroundColor: tone.bg }]}>
           <Text style={[styles.avatarText, { color: tone.fg }]}>
-            {(entry.name.trim().charAt(0) || '?').toUpperCase()}
+            {entry.name.trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('') || '?'}
           </Text>
         </View>
         <View style={styles.rowMain}>
@@ -426,7 +434,13 @@ export function UdhaarScreen({
             <Text style={styles.settledText}>Settled</Text>
           ) : overdue ? (
             <Text style={styles.overdueText}>Overdue</Text>
-          ) : null}
+          ) : (
+            <View style={[styles.tag, { backgroundColor: entry.direction === 'theyOwe' ? colors.paleLime : colors.paleBlue }]}>
+              <Text style={[styles.tagText, { color: entry.direction === 'theyOwe' ? '#2E7D0E' : colors.blue }]}>
+                {entry.direction === 'theyOwe' ? 'To Receive' : 'To Pay'}
+              </Text>
+            </View>
+          )}
         </View>
         <Ionicons name="chevron-forward" size={15} color={colors.faint} />
       </Pressable>
@@ -442,63 +456,89 @@ export function UdhaarScreen({
     >
       <ScreenHeader
         title="Udhaar"
-        subtitle="Lending & borrowing"
         right={
           <Pressable
             style={styles.circleBtn}
             accessibilityLabel="Add udhaar"
             onPress={() => {
               feedback.addOpen();
+              setAddDirection(direction);
               setAddError('');
               setAddOpen(true);
             }}
           >
-            <Ionicons name="add" size={19} color={colors.ink} />
+            <Ionicons name="ellipsis-horizontal" size={19} color={colors.ink} />
           </Pressable>
         }
       />
       <Segmented
         options={[
-          { label: 'They owe me', value: 'theyOwe' as Direction },
-          { label: 'I owe', value: 'iOwe' as Direction },
+          { label: 'All', value: 'all' as Filter },
+          { label: 'To Receive', value: 'theyOwe' as Filter },
+          { label: 'To Pay', value: 'iOwe' as Filter },
         ]}
-        value={direction}
-        onChange={setDirection}
+        value={filter}
+        onChange={setFilter}
       />
 
-      <View style={styles.totalCard}>
-        <Text style={styles.totalLabel}>
-          {direction === 'theyOwe' ? 'Total to receive' : 'Total to pay'}
-        </Text>
-        <Text style={styles.totalAmount}>{formatINR(totalRemaining)}</Text>
-        <View style={styles.totalPill}>
-          <Text style={styles.totalPillText}>
-            {openEntries.length}{' '}
-            {openEntries.length === 1 ? 'person' : 'people'}
-            {overdueCount > 0 ? ` · ${overdueCount} overdue` : ''}
-          </Text>
-        </View>
-      </View>
-
       {openEntries.length > 0 ? (
-        <View style={styles.group}>
-          {openEntries.map((entry, i) =>
-            renderEntry(entry, i === openEntries.length - 1),
-          )}
-        </View>
+        <>
+          <View style={styles.totalCard}>
+            <Text style={styles.totalLabel}>
+              {filter === 'all'
+                ? 'Open udhaar'
+                : filter === 'theyOwe'
+                  ? 'Total to receive'
+                  : 'Total to pay'}
+            </Text>
+            <Text style={styles.totalAmount}>{formatINR(totalRemaining)}</Text>
+            <View style={styles.totalPill}>
+              <Text style={styles.totalPillText}>
+                {openEntries.length}{' '}
+                {openEntries.length === 1 ? 'person' : 'people'}
+                {overdueCount > 0 ? ` · ${overdueCount} overdue` : ''}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.group}>
+            {openEntries.map((entry, i) =>
+              renderEntry(entry, i === openEntries.length - 1),
+            )}
+          </View>
+        </>
       ) : (
-        <View style={styles.group}>
-          <EmptyState
-            icon="people-outline"
-            title={
-              direction === 'theyOwe'
-                ? 'Nobody owes you right now'
-                : 'You owe nobody right now'
-            }
-            subtitle="Add someone who owes you, or someone you owe."
-            actionLabel="Add udhaar"
-            onAction={() => setAddOpen(true)}
-          />
+        <View style={styles.emptyWrap}>
+          <View style={styles.blob}>
+            <View style={styles.blobMascot}>
+              <Mascot size={150} expression="sleeping" />
+            </View>
+          </View>
+          <Text style={styles.emptyTitle}>No udhaar yet</Text>
+          <Text style={styles.emptySub}>
+            When you lend or borrow, it will appear here.{'\n'}Hisu is resting
+            till then.
+          </Text>
+          <Pressable
+            style={styles.addUdhaarBtn}
+            onPress={() => {
+              feedback.addOpen();
+              setAddDirection(direction);
+              setAddError('');
+              setAddOpen(true);
+            }}
+          >
+            <Ionicons name="add" size={17} color="#FFFFFF" />
+            <Text style={styles.addUdhaarText}>Add Udhaar</Text>
+          </Pressable>
+          <View style={styles.tipCard}>
+            <View style={styles.tipIcon}>
+              <Ionicons name="bulb-outline" size={17} color={colors.ink} />
+            </View>
+            <Text style={styles.tipText}>
+              Tip: Add your first udhaar and never forget a{' '}
+              <Text style={styles.tipAccent}>paisa</Text> again.
+            </Text>
+          </View>
         </View>
       )}
 
@@ -565,6 +605,7 @@ export function UdhaarScreen({
       ) : (
         <View style={styles.group}>
           <EmptyState
+            mascot={false}
             icon="cash-outline"
             title="No pending client income"
             subtitle="Add money a client still has to pay you."
@@ -596,9 +637,17 @@ export function UdhaarScreen({
       {/* Add udhaar */}
       <SheetModal
         visible={addOpen}
-        title={direction === 'theyOwe' ? 'They owe me' : 'I owe'}
+        title="Add Udhaar"
         onClose={() => setAddOpen(false)}
       >
+        <Segmented
+          options={[
+            { label: 'They owe me', value: 'theyOwe' as Direction },
+            { label: 'I owe', value: 'iOwe' as Direction },
+          ]}
+          value={addDirection}
+          onChange={setAddDirection}
+        />
         <Field
           label="Name"
           value={addName}
@@ -751,6 +800,18 @@ export function UdhaarScreen({
                     <Text style={styles.payUpiText}>Request via UPI</Text>
                   </Pressable>
                 )}
+                {selected.direction === 'theyOwe' ? (
+                  <View style={styles.hisuRow}>
+                    <HisuSays
+                      expression={isOverdue(selected) ? 'worried' : 'happy'}
+                      line={
+                        isOverdue(selected)
+                          ? 'This one is ageing. Hisu winks, you tap.'
+                          : 'Hisu winks, you tap. Reminder ready.'
+                      }
+                    />
+                  </View>
+                ) : null}
                 <Pressable
                   style={styles.whatsappBtn}
                   onPress={() =>
@@ -943,6 +1004,33 @@ export function UdhaarScreen({
 }
 
 const styles = StyleSheet.create({
+  emptyWrap: { alignItems: 'center', paddingTop: 8, paddingBottom: 6 },
+  blob: {
+    width: 248, height: 248, borderRadius: 124,
+    backgroundColor: colors.paleLavender,
+    alignItems: 'center', justifyContent: 'center',
+  },
+  blobMascot: { transform: [{ rotate: '-6deg' }] },
+  emptyTitle: { fontSize: 20, fontWeight: '800', letterSpacing: -0.5, color: colors.text, marginTop: 20 },
+  emptySub: { fontSize: 13, fontWeight: '500', color: colors.muted, textAlign: 'center', lineHeight: 19, marginTop: 7 },
+  addUdhaarBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
+    alignSelf: 'stretch', backgroundColor: colors.ink, borderRadius: 999,
+    paddingVertical: 15, marginTop: 20,
+  },
+  addUdhaarText: { color: '#FFFFFF', fontSize: 14.5, fontWeight: '800' },
+  tipCard: {
+    flexDirection: 'row', alignItems: 'center', gap: 11, alignSelf: 'stretch',
+    backgroundColor: colors.paleLavender, borderRadius: 18, padding: 14, marginTop: 14,
+  },
+  tipIcon: {
+    width: 34, height: 34, borderRadius: 17, backgroundColor: '#FFFFFF',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  tipText: { flex: 1, fontSize: 12.5, fontWeight: '600', color: colors.text, lineHeight: 17 },
+  tipAccent: { color: colors.blue, fontWeight: '800' },
+  tag: { borderRadius: 999, paddingVertical: 3, paddingHorizontal: 8 },
+  tagText: { fontSize: 10, fontWeight: '800' },
   screen: { flex: 1, backgroundColor: colors.bg },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 },
   circleBtn: {
@@ -1125,6 +1213,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
   },
   payUpiText: { color: colors.ink, fontSize: 14, fontWeight: '800' },
+  hisuRow: { marginTop: 14 },
   whatsappBtn: {
     flexDirection: 'row',
     alignItems: 'center',

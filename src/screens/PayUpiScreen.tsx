@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { Field, PrimaryButton, SectionTitle, SheetModal } from '../components/forms';
+import { Mascot } from '../components/Mascot';
+import { PaymentSuccess, type SuccessInfo } from '../components/PaymentSuccess';
 import { ScreenHeader } from '../components/ui';
 import { feedback } from '../feedback';
 import { useHisab } from '../store';
@@ -67,6 +69,7 @@ export function PayUpiScreen({
   const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
+  const [success, setSuccess] = useState<SuccessInfo | null>(null);
 
   const amount = Number(amountText.replace(/,/g, ''));
   const validId = isValidUpiId(upiId);
@@ -143,8 +146,30 @@ export function PayUpiScreen({
     }
     feedback.success();
     setConfirming(false);
-    onDone();
+    const now = new Date();
+    const ref = `HSB${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+    const to = payeeName.trim() || upiId;
+    const dateText = now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) +
+      ', ' + now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    setSuccess({
+      title: 'Payment Successful',
+      subtitle: 'Your payment has been sent.',
+      amountLabel: 'Amount Sent',
+      amount,
+      pill: 'Paid',
+      rows: [
+        { icon: 'person-outline', label: 'To', value: to },
+        ...(note.trim() ? [{ icon: 'document-text-outline', label: 'Note', value: note.trim() }] : []),
+        { icon: 'calendar-outline', label: 'Date', value: dateText },
+        { icon: 'receipt-outline', label: 'Hisab ref', value: ref },
+      ],
+      shareText: `Paid ${formatINR(amount)} to ${to}${note.trim() ? ` for ${note.trim()}` : ''} on ${dateText}. Hisab ref ${ref}. Hisu keeps your hisab.`,
+    });
   };
+
+  if (success) {
+    return <PaymentSuccess info={success} onDone={onDone} />;
+  }
 
   return (
     <ScrollView
@@ -171,10 +196,9 @@ export function PayUpiScreen({
       />
 
       <View style={styles.safety}>
-        <Ionicons name="shield-checkmark-outline" size={18} color={colors.lime} />
+        <Mascot size={38} />
         <Text style={styles.safetyText}>
-          Hisab never asks for your UPI PIN. PIN is entered only in your
-          UPI app.
+          Hisu says: PIN only in your UPI app. Hisab never asks for it.
         </Text>
       </View>
 

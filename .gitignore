@@ -11,3 +11,5 @@ assets/*.png
 
 # Chunked preview deploy output (scripts/prepare-web-deploy.js)
 deploy-web/
+
+dist-ios/

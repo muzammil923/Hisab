@@ -3,7 +3,9 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Mascot } from './src/components/Mascot';
 import { NavBar, type Tab } from './src/components/NavBar';
+import { HISU_TAGLINE } from './src/hisu';
 import { feedback, initFeedback } from './src/feedback';
 import { AddExpenseScreen } from './src/screens/AddExpenseScreen';
 import { DashboardScreen } from './src/screens/DashboardScreen';
@@ -59,10 +61,10 @@ function LockScreen({ pin, onUnlock }: { pin: string; onUnlock: () => void }) {
 
   return (
     <View style={styles.lock}>
-      <View style={styles.lockIcon}>
-        <Ionicons name="lock-closed" size={26} color={colors.lime} />
-      </View>
-      <Text style={styles.lockTitle}>Hisab is locked</Text>
+      <Mascot size={76} expression={error ? 'worried' : 'happy'} />
+      <Text style={[styles.lockTitle, styles.lockTitleGap]}>
+        Hisu is guarding your hisab
+      </Text>
       <Text style={styles.lockSub}>
         {error ? 'Wrong PIN, try again' : 'Enter your 4-digit PIN'}
       </Text>
@@ -157,11 +159,9 @@ function Shell() {
   if (!loaded) {
     return (
       <View style={styles.lock}>
-        <View style={styles.lockIcon}>
-          <Ionicons name="wallet" size={26} color={colors.lime} />
-        </View>
-        <Text style={styles.lockTitle}>Hisab</Text>
-        <Text style={styles.lockSub}>Loading your hisab…</Text>
+        <Mascot size={76} expression="sleeping" />
+        <Text style={[styles.lockTitle, styles.lockTitleGap]}>Hisab</Text>
+        <Text style={styles.lockSub}>{HISU_TAGLINE}</Text>
       </View>
     );
   }
@@ -284,6 +284,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   lockTitle: { fontSize: 21, fontWeight: '800', letterSpacing: -0.6, color: colors.text },
+  lockTitleGap: { marginTop: 16 },
   lockSub: { fontSize: 13, fontWeight: '600', color: colors.muted, marginTop: 6 },
   dots: { flexDirection: 'row', gap: 14, marginVertical: 28 },
   dot: {

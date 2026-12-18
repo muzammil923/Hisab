@@ -1,5 +1,4 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { LinearGradient } from 'expo-linear-gradient';
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,9 +14,9 @@ interface Props {
 }
 
 /**
- * Locked nav bar: white integrated bar, icons ONLY (no labels),
- * filled black active icon, outline grey inactive, centre green
- * gradient circle with sparkle sitting LEVEL with the other icons.
+ * Mockup nav bar: white bar, icons only, order Home / Udhaar /
+ * centre lime + (raised slightly) / Stats / Profile, lime
+ * underline under the active icon.
  */
 export function NavBar({ active, onTab, onAdd }: Props) {
   const insets = useSafeAreaInsets();
@@ -44,6 +43,7 @@ export function NavBar({ active, onTab, onAdd }: Props) {
           size={24}
           color={isActive ? colors.ink : colors.inactive}
         />
+        <View style={[styles.activeBar, isActive && styles.activeBarOn]} />
       </Pressable>
     );
   };
@@ -51,7 +51,7 @@ export function NavBar({ active, onTab, onAdd }: Props) {
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {item('home', 'home', 'home-outline')}
-      {item('stats', 'bar-chart', 'bar-chart-outline')}
+      {item('udhaar', 'people', 'people-outline')}
       <View style={styles.tab}>
         <Pressable
           accessibilityRole="button"
@@ -61,17 +61,12 @@ export function NavBar({ active, onTab, onAdd }: Props) {
             onAdd();
           }}
         >
-          <LinearGradient
-            colors={['#E9FFB0', colors.greenLight, colors.green]}
-            start={{ x: 0.2, y: 0.1 }}
-            end={{ x: 0.9, y: 1 }}
-            style={styles.fab}
-          >
-            <Ionicons name="sparkles" size={22} color="#FFFFFF" />
-          </LinearGradient>
+          <View style={styles.fab}>
+            <Ionicons name="add" size={26} color={colors.ink} />
+          </View>
         </Pressable>
       </View>
-      {item('udhaar', 'wallet', 'wallet-outline')}
+      {item('stats', 'bar-chart', 'bar-chart-outline')}
       {item('profile', 'person', 'person-outline')}
     </View>
   );
@@ -95,15 +90,27 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   fab: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: colors.lime,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: -18,
+    borderWidth: 4,
+    borderColor: '#FFFFFF',
     shadowColor: colors.green,
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.4,
-    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
     elevation: 8,
   },
+  activeBar: {
+    width: 18,
+    height: 3,
+    borderRadius: 2,
+    marginTop: 4,
+    backgroundColor: 'transparent',
+  },
+  activeBarOn: { backgroundColor: colors.lime },
 });

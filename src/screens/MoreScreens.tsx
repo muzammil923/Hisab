@@ -24,7 +24,9 @@ import {
   confirmAction,
   type IconName,
 } from '../components/forms';
+import { Mascot } from '../components/Mascot';
 import { feedback } from '../feedback';
+import { HISU_SHARE_TEXT } from '../hisu';
 import {
   accountBalance,
   accountById,
@@ -666,7 +668,15 @@ export function BudgetsScreen({ onBack }: ScreenProps) {
       >
         <View style={styles.cardTopRow}>
           <Text style={styles.inkLabel}>Monthly budget</Text>
-          <Ionicons name="pencil-outline" size={15} color={colors.lime} />
+          <View style={styles.cardTopRight}>
+            {overall > 0 ? (
+              <Mascot
+                size={34}
+                expression={overallOver ? 'worried' : 'celebrating'}
+              />
+            ) : null}
+            <Ionicons name="pencil-outline" size={15} color={colors.lime} />
+          </View>
         </View>
         {overall > 0 ? (
           <>
@@ -688,8 +698,8 @@ export function BudgetsScreen({ onBack }: ScreenProps) {
             >
               {Math.round(overallFraction * 100)}% used ·{' '}
               {overallOver
-                ? `Over by ${formatINR(spent - overall)}`
-                : `${formatINR(overall - spent)} remaining`}
+                ? `Over by ${formatINR(spent - overall)} · Hisu is worried`
+                : `${formatINR(overall - spent)} remaining · Hisu approves`}
             </Text>
           </>
         ) : (
@@ -1293,7 +1303,7 @@ export function GoalsScreen({ onBack }: ScreenProps) {
           onAction={openAdd}
         />
       ) : (
-        goals.map((goal) => {
+        goals.map((goal, goalIndex) => {
           const targetValue = goalTarget(goal);
           const savedValue = goalSaved(goal);
           const fraction = targetValue > 0 ? savedValue / targetValue : 0;
@@ -1303,9 +1313,16 @@ export function GoalsScreen({ onBack }: ScreenProps) {
               <View style={styles.cardTopRow}>
                 <Text style={styles.goalName}>{goal.name}</Text>
                 {completed ? (
-                  <View style={styles.completedPill}>
-                    <Ionicons name="checkmark" size={12} color={colors.ink} />
-                    <Text style={styles.completedText}>Completed</Text>
+                  <View style={styles.completedWrap}>
+                    {goals.findIndex(
+                      (g) => g.target > 0 && g.saved >= g.target,
+                    ) === goalIndex ? (
+                      <Mascot size={36} expression="celebrating" />
+                    ) : null}
+                    <View style={styles.completedPill}>
+                      <Ionicons name="checkmark" size={12} color={colors.ink} />
+                      <Text style={styles.completedText}>Completed</Text>
+                    </View>
                   </View>
                 ) : (
                   <Text style={styles.goalPercent}>
@@ -1328,7 +1345,7 @@ export function GoalsScreen({ onBack }: ScreenProps) {
               </View>
               <Text style={styles.rowSub}>
                 {completed
-                  ? 'Target reached. Well done.'
+                  ? 'Target reached. Hisu is celebrating.'
                   : `${formatINR(Math.max(0, targetValue - savedValue))} to go`}
                 {goal.deadline
                   ? ` · by ${safeFormatDate(String(goal.deadline))}`
@@ -1920,6 +1937,22 @@ export function ReportsScreen({ onBack }: ScreenProps) {
         </View>
       </View>
 
+      <Pressable
+        style={styles.shareHisabBtn}
+        onPress={() => {
+          feedback.select();
+          Share.share({ message: HISU_SHARE_TEXT }).catch(() =>
+            Alert.alert('Share Hisab', HISU_SHARE_TEXT),
+          );
+        }}
+      >
+        <Mascot size={34} />
+        <Text style={styles.shareHisabText}>
+          Share Hisab — let Hisu keep their hisab too
+        </Text>
+        <Ionicons name="share-outline" size={16} color={colors.ink} />
+      </Pressable>
+
       <Section title="Spending by category" />
       {breakdown.length === 0 ? (
         <Text style={styles.hint}>No expenses recorded in {monthLabel(month)}.</Text>
@@ -2139,6 +2172,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  cardTopRight: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  completedWrap: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  shareHisabBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    backgroundColor: colors.lime,
+    borderRadius: 20,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+    marginBottom: 14,
+  },
+  shareHisabText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.ink,
   },
   inkLabel: {
     fontSize: 12,

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
   SheetModal,
   confirmAction,
 } from '../components/forms';
+import { PaymentSuccess, type SuccessInfo } from '../components/PaymentSuccess';
 import { Segmented } from '../components/ui';
 import { feedback } from '../feedback';
 import {
@@ -67,6 +69,7 @@ export function AddExpenseScreen({
   const [error, setError] = useState('');
   const [catModalOpen, setCatModalOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
+  const [savedInfo, setSavedInfo] = useState<SuccessInfo | null>(null);
   const [listening, setListening] = useState(false);
   const [voiceHint, setVoiceHint] = useState('');
 
@@ -241,6 +244,42 @@ export function AddExpenseScreen({
       note: note.trim() ? note.trim() : undefined,
     });
     feedback.success();
+    // Mockup success screen: Hisu celebrates with a receipt card.
+    const categoryName =
+      data.categories.find((c) => c.id === selectedCategoryId)?.name ?? 'Other';
+    const now = new Date();
+    const dateText =
+      now.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) +
+      ', ' +
+      now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    setSavedInfo({
+      title:
+        mode === 'income'
+          ? 'Income Saved'
+          : mode === 'transfer'
+            ? 'Transfer Done'
+            : 'Expense Saved',
+      subtitle: 'Hisu noted it. Hisab updated.',
+      amountLabel: mode === 'income' ? 'Amount Received' : 'Amount',
+      amount,
+      pill: 'Saved',
+      rows: [
+        ...(mode === 'transfer'
+          ? [
+              { icon: 'swap-horizontal-outline', label: 'From', value: accountName(selectedAccountId) },
+              { icon: 'arrow-forward-outline', label: 'To', value: accountName(selectedToAccountId) },
+            ]
+          : [{ icon: 'pricetag-outline', label: 'Category', value: categoryName }]),
+        ...(note.trim()
+          ? [{ icon: 'document-text-outline', label: 'Note', value: note.trim() }]
+          : []),
+        { icon: 'calendar-outline', label: 'Date', value: dateText },
+      ],
+      shareText: `${mode === 'income' ? 'Received' : mode === 'transfer' ? 'Transferred' : 'Spent'} ${formatINR(amount)}${mode !== 'transfer' ? ` · ${categoryName}` : ''} on ${dateText}. Hisu keeps your hisab.`,
+    });
+  };
+
+  const finishSave = () => {
     onSaved();
   };
 
@@ -467,6 +506,12 @@ export function AddExpenseScreen({
         </Pressable>
       ) : null}
 
+      <Modal visible={savedInfo !== null} animationType="slide">
+        {savedInfo ? (
+          <PaymentSuccess info={savedInfo} onDone={finishSave} />
+        ) : null}
+      </Modal>
+
       <SheetModal
         visible={catModalOpen}
         title={`New ${modeLabel[mode].toLowerCase()} category`}
@@ -654,4 +699,33 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   deleteText: { fontSize: 13, fontWeight: '800', color: colors.red },
+  savedOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(23,22,27,0.45)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+  },
+  savedCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 28,
+    paddingVertical: 26,
+    paddingHorizontal: 28,
+    alignItems: 'center',
+    alignSelf: 'stretch',
+  },
+  savedTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    color: colors.text,
+    marginTop: 14,
+  },
+  savedLine: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.muted,
+    marginTop: 5,
+    textAlign: 'center',
+  },
 });

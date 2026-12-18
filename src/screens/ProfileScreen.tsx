@@ -5,6 +5,7 @@ import {
   Linking,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Switch,
   Text,
@@ -21,6 +22,7 @@ import {
   type IconName,
 } from '../components/forms';
 import { Mascot } from '../components/Mascot';
+import { HISU_SHARE_TEXT, HISU_TAGLINE } from '../hisu';
 import { ScreenHeader } from '../components/ui';
 import {
   feedback,
@@ -152,6 +154,15 @@ export function ProfileScreen({
     );
   };
 
+  const shareHisab = async () => {
+    feedback.select();
+    try {
+      await Share.share({ message: HISU_SHARE_TEXT });
+    } catch {
+      Alert.alert('Share Hisab', HISU_SHARE_TEXT);
+    }
+  };
+
   const openOneGuy = () => {
     feedback.select();
     Linking.openURL(ONEGUY_URL).catch(() => {
@@ -176,6 +187,7 @@ export function ProfileScreen({
           <Text style={styles.plan}>
             {settings.premium ? 'Premium plan' : 'Free plan'} · On this phone
           </Text>
+          <Text style={styles.hisuLine}>Hisu, your money buddy · {HISU_TAGLINE}</Text>
         </View>
         <Pressable
           style={styles.premiumPill}
@@ -344,6 +356,13 @@ export function ProfileScreen({
           label="Backup & restore"
           value="JSON"
           onPress={() => onNavigate('reports')}
+        />
+        <MenuRow
+          icon="share-outline"
+          iconBg={colors.lime}
+          iconFg={colors.ink}
+          label="Share Hisab with Hisu"
+          onPress={() => void shareHisab()}
         />
         <MenuRow
           icon="trash-outline"
@@ -517,6 +536,12 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     fontSize: 12,
     marginTop: 2,
+  },
+  hisuLine: {
+    color: colors.lime,
+    fontWeight: '700',
+    fontSize: 11.5,
+    marginTop: 3,
   },
   premiumPill: {
     backgroundColor: colors.lime,

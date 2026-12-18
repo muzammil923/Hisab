@@ -14,6 +14,7 @@ import {
   type KeyboardTypeOptions,
 } from 'react-native';
 import { feedback } from '../feedback';
+import { Mascot, type HisuExpression } from './Mascot';
 import { colors } from '../theme';
 
 /**
@@ -240,18 +241,29 @@ export function EmptyState({
   subtitle,
   actionLabel,
   onAction,
+  mascot = true,
+  expression = 'sleeping',
 }: {
   icon: IconName;
   title: string;
   subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Sleeping Hisu by default; set false where a screen already shows him. */
+  mascot?: boolean;
+  expression?: HisuExpression;
 }) {
   return (
     <View style={styles.empty}>
-      <View style={styles.emptyIcon}>
-        <Ionicons name={icon} size={26} color={colors.ink} />
-      </View>
+      {mascot ? (
+        <View style={styles.emptyMascot}>
+          <Mascot size={84} expression={expression} />
+        </View>
+      ) : (
+        <View style={styles.emptyIcon}>
+          <Ionicons name={icon} size={26} color={colors.ink} />
+        </View>
+      )}
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.emptySubtitle}>{subtitle}</Text> : null}
       {actionLabel && onAction ? (
@@ -470,8 +482,8 @@ const styles = StyleSheet.create({
   /* PrimaryButton */
   primaryButton: {
     height: 52,
-    borderRadius: 16,
-    backgroundColor: colors.blue,
+    borderRadius: 999,
+    backgroundColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 6,
@@ -500,6 +512,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 36,
     paddingHorizontal: 24,
+  },
+  emptyMascot: {
+    width: 148, height: 148, borderRadius: 74,
+    backgroundColor: colors.paleLavender,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 16,
   },
   emptyIcon: {
     width: 56,
