@@ -47,10 +47,17 @@ export function PayUpiScreen({
     request.amount ? String(request.amount) : '',
   );
   const [note, setNote] = useState(request.note ?? '');
-  const [accountId, setAccountId] = useState<string>(
+  // No account picker: pay from the last-used account silently
+  // (else UPI, else Bank, else first). Cash is skipped unless it is
+  // the only account, since a UPI payment never leaves the cash wallet.
+  const [accountId] = useState<string>(
     request.accountId ??
+      data.accounts.find(
+        (a) => a.id === data.settings.lastAccountId && a.type !== 'Cash',
+      )?.id ??
       data.accounts.find((a) => a.type === 'UPI')?.id ??
       data.accounts.find((a) => a.type === 'Bank')?.id ??
+      data.accounts.find((a) => a.type !== 'Cash')?.id ??
       data.accounts[0]?.id ??
       '',
   );
@@ -82,7 +89,6 @@ export function PayUpiScreen({
   const expenseCategories = data.categories.filter(
     (c) => c.kind === 'expense' || c.kind === 'both',
   );
-  const payAccounts = data.accounts.filter((a) => a.type !== 'Cash');
 
   const onUpiIdChange = (text: string) => {
     // Pasting a full UPI QR payload fills every field it carries.
@@ -203,32 +209,6 @@ export function PayUpiScreen({
         onChangeText={setNote}
         placeholder="What is this payment for?"
       />
-
-      <Text style={styles.label}>Pay from account</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollRow}
-        style={styles.rowScroll}
-      >
-        {payAccounts.map((account) => {
-          const selected = account.id === accountId;
-          return (
-            <Pressable
-              key={account.id}
-              style={[styles.chip, selected && styles.chipOn]}
-              onPress={() => {
-                feedback.select();
-                setAccountId(account.id);
-              }}
-            >
-              <Text style={[styles.chipText, selected && styles.chipTextOn]}>
-                {account.name}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
 
       {!request.udhaarId && !request.billId ? (
         <>

@@ -128,6 +128,8 @@ export interface Settings {
   premium: boolean;
   /** User's own UPI ID, used for "Request via UPI" links/QR. */
   ownUpiId?: string;
+  /** Last account an entry was saved to; Add/Pay default to it silently. */
+  lastAccountId?: string;
 }
 
 /** A payee the user has paid via UPI before, for one-tap refill. */
@@ -150,6 +152,19 @@ export interface HisabData {
   goals: Goal[];
   settings: Settings;
   recentPayees: RecentPayee[];
+}
+
+/**
+ * Account an entry defaults to when the user picks none:
+ * last used, else the UPI account, else the first account.
+ */
+export function defaultAccountId(data: HisabData): string | null {
+  return (
+    data.accounts.find((a) => a.id === data.settings.lastAccountId)?.id ??
+    data.accounts.find((a) => a.type === 'UPI')?.id ??
+    data.accounts[0]?.id ??
+    null
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -755,6 +770,9 @@ function normalizeData(raw: unknown): HisabData | null {
       ...(optStr(settings.ownUpiId)
         ? { ownUpiId: optStr(settings.ownUpiId) }
         : {}),
+      ...(optStr(settings.lastAccountId)
+        ? { lastAccountId: optStr(settings.lastAccountId) }
+        : {}),
     },
     recentPayees: Array.isArray(recentPayees)
       ? recentPayees
@@ -903,6 +921,7 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
       update((prev) => ({
         ...prev,
         transactions: upsert(prev.transactions, item),
+        settings: { ...prev.settings, lastAccountId: item.accountId },
       }));
     },
     [update],
@@ -1018,6 +1037,7 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           transactions: [transaction, ...prev.transactions],
+          settings: { ...prev.settings, lastAccountId: bill.accountId },
           bills: prev.bills.map((b) =>
             b.id === id ? { ...b, nextDue, lastPaid: today } : b,
           ),
@@ -1226,6 +1246,7 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           transactions: [transaction, ...prev.transactions],
+          settings: { ...prev.settings, lastAccountId: input.accountId },
           recentPayees: [
             payee,
             ...prev.recentPayees.filter((r) => r.upiId !== upiId),
@@ -1278,6 +1299,7 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           transactions: [transaction, ...prev.transactions],
+          settings: { ...prev.settings, lastAccountId: accountId },
           udhaar: prev.udhaar.map((u) =>
             u.id === id
               ? { ...next, settled: udhaarRemaining(next) <= 0 }
@@ -1313,6 +1335,7 @@ export function HisabProvider({ children }: { children: React.ReactNode }) {
         return {
           ...prev,
           transactions: [transaction, ...prev.transactions],
+          settings: { ...prev.settings, lastAccountId: accountId },
           bills: prev.bills.map((b) =>
             b.id === id ? { ...b, nextDue, lastPaid: today } : b,
           ),

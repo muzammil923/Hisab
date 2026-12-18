@@ -17,8 +17,7 @@ import {
 import { Segmented } from '../components/ui';
 import { feedback } from '../feedback';
 import {
-  daysAgoISO,
-  formatDate,
+  defaultAccountId,
   todayISO,
   uid,
   useHisab,
@@ -35,15 +34,6 @@ const modeLabel: Record<TxType, string> = {
   income: 'Income',
   transfer: 'Transfer',
 };
-
-function isValidISODate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [y = 0, m = 0, d = 0] = value.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  return (
-    dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
-  );
-}
 
 export function AddExpenseScreen({
   onClose,
@@ -71,8 +61,8 @@ export function AddExpenseScreen({
   const [toAccountId, setToAccountId] = useState<string | null>(
     initial?.toAccountId ?? null,
   );
-  const [date, setDate] = useState(initial?.date ?? todayISO());
-  const [datePickerOpen, setDatePickerOpen] = useState(false);
+  // No date picker: new entries are dated today, edits keep their date.
+  const date = initial?.date ?? todayISO();
   const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState('');
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -108,9 +98,11 @@ export function AddExpenseScreen({
     kindCategories[0]?.id ??
     null;
 
+  // No account picker for expense/income: default silently to the
+  // last-used account (else UPI, else first). Transfer picks its own.
   const selectedAccountId =
     data.accounts.find((a) => a.id === accountId)?.id ??
-    data.accounts[0]?.id ??
+    (mode === 'transfer' ? data.accounts[0]?.id : defaultAccountId(data)) ??
     null;
   const selectedToAccountId =
     data.accounts.find(
@@ -213,10 +205,6 @@ export function AddExpenseScreen({
       setError('Enter an amount above ₹0.');
       return;
     }
-    if (!isValidISODate(date)) {
-      setError('Enter the date as yyyy-mm-dd, for example 2026-12-18.');
-      return;
-    }
     if (!selectedAccountId) {
       setError('Add an account first, then save this entry.');
       return;
@@ -271,8 +259,8 @@ export function AddExpenseScreen({
 
   const amountSub =
     mode === 'transfer'
-      ? `${formatDate(date)} · ${accountName(selectedAccountId)} → ${accountName(selectedToAccountId)}`
-      : `${formatDate(date)} · ${accountName(selectedAccountId)}`;
+      ? `${accountName(selectedAccountId)} → ${accountName(selectedToAccountId)}`
+      : null;
 
   const accountChips = (
     selectedId: string | null,
@@ -360,7 +348,7 @@ export function AddExpenseScreen({
         <Text style={styles.amount}>
           {formatINR(amount, amountText.includes('.') ? 2 : 0)}
         </Text>
-        <Text style={styles.amountSub}>{amountSub}</Text>
+        {amountSub ? <Text style={styles.amountSub}>{amountSub}</Text> : null}
       </View>
 
       <View style={styles.group}>
@@ -419,73 +407,9 @@ export function AddExpenseScreen({
                 <Text style={styles.chipAddText}>Category</Text>
               </Pressable>
             </ScrollView>
-
-            <Text style={styles.label}>Account</Text>
-            {accountChips(selectedAccountId, setAccountId)}
           </>
         )}
 
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.scrollRow}
-          style={styles.rowScroll}
-        >
-          {[
-            { label: 'Today', value: todayISO() },
-            { label: 'Yesterday', value: daysAgoISO(1) },
-          ].map((option) => {
-            const selected = date === option.value;
-            return (
-              <Pressable
-                key={option.label}
-                style={[styles.chip, selected && styles.chipOn]}
-                onPress={() => {
-                  feedback.select();
-                  setDate(option.value);
-                  setDatePickerOpen(false);
-                  setError('');
-                }}
-              >
-                <Text style={[styles.chipText, selected && styles.chipTextOn]}>
-                  {option.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-          {date !== todayISO() && date !== daysAgoISO(1) ? (
-            <View style={[styles.chip, styles.chipOn]}>
-              <Text style={[styles.chipText, styles.chipTextOn]}>
-                {isValidISODate(date) ? formatDate(date) : date}
-              </Text>
-            </View>
-          ) : null}
-          <Pressable
-            style={styles.pickDateBtn}
-            onPress={() => {
-              feedback.select();
-              setDatePickerOpen((v) => !v);
-            }}
-            accessibilityLabel="Pick a different date"
-          >
-            <Ionicons name="calendar-outline" size={14} color={colors.blue} />
-            <Text style={styles.pickDateText}>Pick date</Text>
-          </Pressable>
-        </ScrollView>
-        {datePickerOpen ? (
-          <Field
-            label="Date (yyyy-mm-dd)"
-            value={date}
-            onChangeText={(value) => {
-              setDate(value);
-              setError('');
-            }}
-            placeholder="2026-12-18"
-            keyboardType="numbers-and-punctuation"
-          />
-        ) : null}
-
-        <Text style={styles.label}>Note</Text>
         <View style={styles.noteRow}>
           <TextInput
             ref={noteRef}
@@ -653,14 +577,6 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { fontSize: 12, fontWeight: '700', color: colors.text },
   chipTextOn: { color: colors.lime },
-  pickDateBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-  },
-  pickDateText: { fontSize: 12, fontWeight: '800', color: colors.blue },
   chipAdd: {
     backgroundColor: colors.lavender,
     borderColor: colors.lavender,
