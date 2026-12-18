@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import {
-  ChipRow,
   Field,
   PrimaryButton,
   SheetModal,
@@ -18,7 +17,6 @@ import {
 import { Segmented } from '../components/ui';
 import { feedback } from '../feedback';
 import {
-  accountBalance,
   daysAgoISO,
   formatDate,
   todayISO,
@@ -31,7 +29,6 @@ import {
 import { colors, formatINR } from '../theme';
 
 const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'back'];
-const paymentModes: PaymentMode[] = ['UPI', 'Cash', 'Card', 'Bank', 'Other'];
 
 const modeLabel: Record<TxType, string> = {
   expense: 'Expense',
@@ -74,10 +71,8 @@ export function AddExpenseScreen({
   const [toAccountId, setToAccountId] = useState<string | null>(
     initial?.toAccountId ?? null,
   );
-  const [paymentMode, setPaymentMode] = useState<PaymentMode>(
-    initial?.paymentMode ?? 'UPI',
-  );
   const [date, setDate] = useState(initial?.date ?? todayISO());
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState('');
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -126,6 +121,10 @@ export function AddExpenseScreen({
 
   const accountName = (id: string | null) =>
     data.accounts.find((a) => a.id === id)?.name ?? 'No account';
+
+  // Payment mode follows the chosen account — no separate picker needed.
+  const paymentMode: PaymentMode =
+    data.accounts.find((a) => a.id === selectedAccountId)?.type ?? 'Other';
 
   const pressKey = (key: string) => {
     feedback.keypad();
@@ -232,7 +231,7 @@ export function AddExpenseScreen({
         return;
       }
     } else if (!selectedCategoryId) {
-      setError('Pick a category, or add one with + Category.');
+      setError('Pick a category first.');
       return;
     }
 
@@ -273,13 +272,18 @@ export function AddExpenseScreen({
   const amountSub =
     mode === 'transfer'
       ? `${formatDate(date)} · ${accountName(selectedAccountId)} → ${accountName(selectedToAccountId)}`
-      : `${formatDate(date)} · ${accountName(selectedAccountId)} · ${paymentMode}`;
+      : `${formatDate(date)} · ${accountName(selectedAccountId)}`;
 
   const accountChips = (
     selectedId: string | null,
     onPick: (id: string) => void,
   ) => (
-    <View style={styles.chips}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.scrollRow}
+      style={styles.rowScroll}
+    >
       {data.accounts.map((account) => {
         const selected = account.id === selectedId;
         return (
@@ -294,11 +298,6 @@ export function AddExpenseScreen({
             <Text style={[styles.chipText, selected && styles.chipTextOn]}>
               {account.name}
             </Text>
-            <Text
-              style={[styles.chipSub, selected && styles.chipSubOn]}
-            >
-              {formatINR(accountBalance(data, account.id))}
-            </Text>
           </Pressable>
         );
       })}
@@ -307,7 +306,7 @@ export function AddExpenseScreen({
           No accounts yet. Add one from your profile first.
         </Text>
       ) : null}
-    </View>
+    </ScrollView>
   );
 
   return (
@@ -375,7 +374,12 @@ export function AddExpenseScreen({
         ) : (
           <>
             <Text style={styles.label}>Category</Text>
-            <View style={styles.chips}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.scrollRow}
+              style={styles.rowScroll}
+            >
               {kindCategories.map((category) => {
                 const selected = category.id === selectedCategoryId;
                 return (
@@ -414,41 +418,72 @@ export function AddExpenseScreen({
                 <Ionicons name="add" size={13} color={colors.blue} />
                 <Text style={styles.chipAddText}>Category</Text>
               </Pressable>
-            </View>
+            </ScrollView>
 
             <Text style={styles.label}>Account</Text>
             {accountChips(selectedAccountId, setAccountId)}
-
-            <Text style={styles.label}>Payment mode</Text>
-            <ChipRow
-              options={paymentModes.map((m) => ({ label: m, value: m }))}
-              value={paymentMode}
-              onChange={(value: PaymentMode) => setPaymentMode(value)}
-            />
           </>
         )}
 
-        <Field
-          label="Date (yyyy-mm-dd)"
-          value={date}
-          onChangeText={(value) => {
-            setDate(value);
-            setError('');
-          }}
-          placeholder="2026-12-18"
-          keyboardType="numbers-and-punctuation"
-        />
-        <ChipRow
-          options={[
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollRow}
+          style={styles.rowScroll}
+        >
+          {[
             { label: 'Today', value: todayISO() },
             { label: 'Yesterday', value: daysAgoISO(1) },
-          ]}
-          value={date}
-          onChange={(value: string) => {
-            setDate(value);
-            setError('');
-          }}
-        />
+          ].map((option) => {
+            const selected = date === option.value;
+            return (
+              <Pressable
+                key={option.label}
+                style={[styles.chip, selected && styles.chipOn]}
+                onPress={() => {
+                  feedback.select();
+                  setDate(option.value);
+                  setDatePickerOpen(false);
+                  setError('');
+                }}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextOn]}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+          {date !== todayISO() && date !== daysAgoISO(1) ? (
+            <View style={[styles.chip, styles.chipOn]}>
+              <Text style={[styles.chipText, styles.chipTextOn]}>
+                {isValidISODate(date) ? formatDate(date) : date}
+              </Text>
+            </View>
+          ) : null}
+          <Pressable
+            style={styles.pickDateBtn}
+            onPress={() => {
+              feedback.select();
+              setDatePickerOpen((v) => !v);
+            }}
+            accessibilityLabel="Pick a different date"
+          >
+            <Ionicons name="calendar-outline" size={14} color={colors.blue} />
+            <Text style={styles.pickDateText}>Pick date</Text>
+          </Pressable>
+        </ScrollView>
+        {datePickerOpen ? (
+          <Field
+            label="Date (yyyy-mm-dd)"
+            value={date}
+            onChangeText={(value) => {
+              setDate(value);
+              setError('');
+            }}
+            placeholder="2026-12-18"
+            keyboardType="numbers-and-punctuation"
+          />
+        ) : null}
 
         <Text style={styles.label}>Note</Text>
         <View style={styles.noteRow}>
@@ -557,7 +592,7 @@ const styles = StyleSheet.create({
   amountCard: {
     backgroundColor: colors.ink,
     borderRadius: 26,
-    padding: 22,
+    padding: 18,
     alignItems: 'center',
     marginBottom: 11,
   },
@@ -567,7 +602,7 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.62)',
   },
   amount: {
-    fontSize: 44,
+    fontSize: 40,
     fontWeight: '800',
     letterSpacing: -1.8,
     color: '#FFFFFF',
@@ -597,7 +632,13 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     marginTop: 4,
   },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 },
+  rowScroll: { marginBottom: 12, marginHorizontal: -16 },
+  scrollRow: {
+    flexDirection: 'row',
+    gap: 7,
+    paddingHorizontal: 16,
+    paddingRight: 40,
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -612,8 +653,14 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { fontSize: 12, fontWeight: '700', color: colors.text },
   chipTextOn: { color: colors.lime },
-  chipSub: { fontSize: 11, fontWeight: '600', color: colors.muted },
-  chipSubOn: { color: 'rgba(255,255,255,0.75)' },
+  pickDateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  pickDateText: { fontSize: 12, fontWeight: '800', color: colors.blue },
   chipAdd: {
     backgroundColor: colors.lavender,
     borderColor: colors.lavender,
@@ -666,7 +713,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(23,22,27,0.06)',
     borderRadius: 16,
-    paddingVertical: 13,
+    paddingVertical: 11,
     alignItems: 'center',
     justifyContent: 'center',
   },

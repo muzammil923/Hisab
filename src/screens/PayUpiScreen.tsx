@@ -205,7 +205,12 @@ export function PayUpiScreen({
       />
 
       <Text style={styles.label}>Pay from account</Text>
-      <View style={styles.chipWrap}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.scrollRow}
+        style={styles.rowScroll}
+      >
         {payAccounts.map((account) => {
           const selected = account.id === accountId;
           return (
@@ -218,17 +223,22 @@ export function PayUpiScreen({
               }}
             >
               <Text style={[styles.chipText, selected && styles.chipTextOn]}>
-                {account.name} · {account.type}
+                {account.name}
               </Text>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
       {!request.udhaarId && !request.billId ? (
         <>
           <Text style={styles.label}>Category</Text>
-          <View style={styles.chipWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.scrollRow}
+            style={styles.rowScroll}
+          >
             {expenseCategories.map((category) => {
               const selected = category.id === categoryId;
               return (
@@ -248,7 +258,7 @@ export function PayUpiScreen({
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
         </>
       ) : null}
 
@@ -493,7 +503,13 @@ const styles = StyleSheet.create({
   error: { fontSize: 12, fontWeight: '600', color: colors.red, marginTop: -8, marginBottom: 12 },
   hint: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 10, lineHeight: 17 },
   label: { fontSize: 12, fontWeight: '700', color: colors.muted, marginBottom: 8 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 16 },
+  rowScroll: { marginBottom: 16, marginHorizontal: -16 },
+  scrollRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingRight: 40,
+  },
   chip: {
     paddingHorizontal: 14,
     paddingVertical: 9,
