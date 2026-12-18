@@ -8,4 +8,3 @@ web-build/
 
 # Generated binary assets (scripts/generate-assets.js, runs on postinstall)
 assets/*.png
-assets/sounds/*.wav

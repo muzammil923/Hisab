@@ -312,10 +312,10 @@ export function ProfileScreen({
           }}
         />
         <SwitchRow
-          icon="volume-high-outline"
+          icon="phone-portrait-outline"
           iconBg={colors.lime}
           iconFg={colors.ink}
-          label="Sound & Haptics"
+          label="Haptics"
           value={feedbackOn}
           onValueChange={toggleFeedback}
           last

@@ -19,7 +19,7 @@ npx expo start
 
 Scan the QR code with **Expo Go** on your phone (iPhone 13 is the
 reference viewport, 390×844), press `a` / `i` for an emulator/simulator,
-or `w` for web. Binary assets (sounds + icons) are generated on
+or `w` for web. Binary assets (icons) are generated on
 `npm install` via `scripts/generate-assets.js`, so the repo stays
 text-only.
 
@@ -70,13 +70,12 @@ text-only.
   after you confirm the payment completed. Camera QR scanning arrives
   with the native build.
 - **Profile & settings** — edit name, English/മലയാളം key labels,
-  4-digit PIN app lock, reminders toggle, Sound & Haptics toggle,
+  4-digit PIN app lock, reminders toggle, Haptics toggle,
   premium plan toggle, reset data, OneGuy promo.
-- **Haptics & premium sounds** — every interaction has tasteful
-  feedback (`src/feedback.ts`): light impact + soft tap on tabs,
-  selection tick on chips, medium pulse + open chime on Add, keypad
-  ticks, success chime on save. Generated `.wav` sounds via
-  `expo-audio`, respecting silent mode; toggle in Profile.
+- **Haptics** — every interaction has tasteful haptic feedback
+  (`src/feedback.ts`): light impact on tabs, keypad and Add,
+  selection tick on chips, success haptic on save.
+  Toggle in Profile.
 
 All data lives in AsyncStorage on the device (`hisab.data.v2`), seeded
 with sample data matching the approved mockup (today ₹320, week ₹3,240,
@@ -110,7 +109,7 @@ they do not run in Expo Go.
   persistence; every figure on every screen is computed from the
   stored transactions/accounts
 - `react-native-svg` for budget ring, sparklines, bar charts
-- `expo-haptics` + `expo-audio` for feedback, `expo-sharing` +
+- `expo-haptics` for feedback, `expo-sharing` +
   `expo-file-system` for native export (web download fallback)
 
 ## Roadmap
