@@ -20,6 +20,8 @@ export interface UpiPayRequest {
   udhaarId?: string;
   /** When set, confirming marks this bill paid. */
   billId?: string;
+  /** Open the QR scanner immediately (dashboard Scan & Pay). */
+  autoScan?: boolean;
 }
 
 const UPI_ID_RE = /^[a-zA-Z0-9.\-_]{2,}@[a-zA-Z][a-zA-Z0-9.\-]{1,}$/;

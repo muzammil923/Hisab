@@ -40,6 +40,9 @@
         {
           "scheme": "upi"
         }
+      ],
+      "permissions": [
+        "android.permission.CAMERA"
       ]
     },
     "icon": "./assets/icon.png",
@@ -58,13 +61,21 @@
           "amazonpay",
           "credpay",
           "upi"
-        ]
+        ],
+        "NSCameraUsageDescription": "Hisab uses the camera only to scan UPI QR codes for Scan & Pay."
       }
     },
     "name": "Hisab",
     "orientation": "portrait",
     "plugins": [
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Hisab to use the camera to scan UPI QR codes for Scan & Pay.",
+          "recordAudioAndroid": false
+        }
+      ]
     ],
     "scheme": "hisab",
     "slug": "hisab",

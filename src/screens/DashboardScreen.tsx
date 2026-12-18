@@ -126,12 +126,14 @@ export function DashboardScreen({
 
   const quickActions = [
     { label: 'Add', icon: 'add', bg: colors.lime, fg: colors.ink, action: () => { feedback.addOpen(); onAdd(); } },
+    { label: 'Scan', icon: 'qr-code-outline', bg: colors.ink, fg: colors.lime, action: () => go('scan') },
     { label: 'Send', icon: 'arrow-up', bg: colors.blue, fg: '#FFFFFF', action: () => go('pay') },
     { label: 'Udhaar', icon: 'time-outline', bg: colors.lavender, fg: colors.ink, action: () => go('udhaar') },
     { label: 'More', icon: 'grid', bg: '#EEEEF2', fg: colors.ink, action: () => { feedback.select(); setMoreOpen(true); } },
   ] as const;
 
   const moreItems = [
+    { label: 'Scan & Pay', icon: 'qr-code-outline', screen: 'scan' },
     { label: 'History', icon: 'time-outline', screen: 'history' },
     { label: 'Accounts', icon: 'wallet-outline', screen: 'accounts' },
     { label: 'Budgets', icon: 'pie-chart-outline', screen: 'budgets' },
@@ -526,7 +528,7 @@ const styles = StyleSheet.create({
   quickRow: {
     flexDirection: 'row', justifyContent: 'space-around', marginBottom: 8,
   },
-  quick: { alignItems: 'center', gap: 7, width: 68 },
+  quick: { alignItems: 'center', gap: 7, width: 62 },
   quickCircle: {
     width: 52, height: 52, borderRadius: 26,
     alignItems: 'center', justifyContent: 'center',

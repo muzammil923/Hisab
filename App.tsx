@@ -132,6 +132,10 @@ function Shell() {
       startPay({});
       return;
     }
+    if (screen === 'scan') {
+      startPay({ autoScan: true });
+      return;
+    }
     if (
       screen === 'accounts' ||
       screen === 'budgets' ||

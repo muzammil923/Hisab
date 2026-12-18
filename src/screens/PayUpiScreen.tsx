@@ -15,6 +15,7 @@ import QRCode from 'react-native-qrcode-svg';
 import { Field, PrimaryButton, SectionTitle, SheetModal } from '../components/forms';
 import { Mascot } from '../components/Mascot';
 import { PaymentSuccess, type SuccessInfo } from '../components/PaymentSuccess';
+import { QrScanner } from '../components/QrScanner';
 import { ScreenHeader } from '../components/ui';
 import { feedback } from '../feedback';
 import { useHisab } from '../store';
@@ -84,6 +85,7 @@ export function PayUpiScreen({
   const [copied, setCopied] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
   const [success, setSuccess] = useState<SuccessInfo | null>(null);
+  const [scanning, setScanning] = useState(!!request.autoScan);
 
   const amount = Number(amountText.replace(/,/g, ''));
   const validId = isValidUpiId(upiId);
@@ -119,6 +121,19 @@ export function PayUpiScreen({
       return;
     }
     setUpiId(text.trim());
+  };
+
+  // Scan & Pay: a scanned UPI QR fills the same fields as pasting
+  // its text. Amount stays editable when the QR carries none; the
+  // user then taps Pay and picks their UPI app in the popup.
+  const onScanned = (raw: string) => {
+    const parsed = parseUpiPayload(raw);
+    setScanning(false);
+    if (!parsed) return;
+    setUpiId(parsed.upiId);
+    if (parsed.payeeName) setPayeeName(parsed.payeeName);
+    if (parsed.amount) setAmountText(String(parsed.amount));
+    if (parsed.note) setNote(parsed.note);
   };
 
   // Tapping Pay ALWAYS shows the app picker — never a silent redirect
@@ -252,6 +267,26 @@ export function PayUpiScreen({
           Hisu says: PIN only in your UPI app. Hisab never asks for it.
         </Text>
       </View>
+
+      <Pressable
+        style={styles.scanBtn}
+        onPress={() => {
+          feedback.addOpen();
+          setScanning(true);
+        }}
+        accessibilityLabel="Scan a UPI QR code to pay"
+      >
+        <View style={styles.scanIcon}>
+          <Ionicons name="qr-code-outline" size={24} color={colors.ink} />
+        </View>
+        <View style={styles.scanText}>
+          <Text style={styles.scanTitle}>Scan &amp; Pay</Text>
+          <Text style={styles.scanSub}>
+            Scan any UPI QR — payee and amount fill automatically
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.muted} />
+      </Pressable>
 
       <Field
         label="Payee UPI ID"
@@ -397,9 +432,15 @@ export function PayUpiScreen({
       ) : null}
 
       <Text style={styles.footnote}>
-        Camera QR scanning arrives with the native build. For now, paste a
-        UPI ID or QR text above, or show the QR to be scanned.
+        Scan a QR with Scan &amp; Pay above, paste a UPI ID or QR text, or
+        show your QR to be scanned. PIN is entered only in your UPI app.
       </Text>
+
+      <QrScanner
+        visible={scanning}
+        onClose={() => setScanning(false)}
+        onScanned={onScanned}
+      />
 
 
       <SheetModal
@@ -630,6 +671,28 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: '#FFFFFF',
   },
+  scanBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.paleLime,
+    borderWidth: 1,
+    borderColor: 'rgba(210,252,89,0.9)',
+    borderRadius: 20,
+    padding: 14,
+    marginBottom: 16,
+  },
+  scanIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 15,
+    backgroundColor: colors.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scanText: { flex: 1 },
+  scanTitle: { fontSize: 15.5, fontWeight: '800', color: colors.text },
+  scanSub: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 2, lineHeight: 16 },
   error: { fontSize: 12, fontWeight: '600', color: colors.red, marginTop: -8, marginBottom: 12 },
   hint: { fontSize: 12, fontWeight: '600', color: colors.muted, marginTop: 10, lineHeight: 17 },
   label: { fontSize: 12, fontWeight: '700', color: colors.muted, marginBottom: 8 },

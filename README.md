@@ -95,8 +95,14 @@ text-only.
   phone's default payment app; the chosen app opens via its own UPI
   scheme with a generic-link fallback. Hisab never asks for a UPI PIN,
   and because UPI intent has no reliable success callback, the expense/settlement is logged only
-  after you confirm the payment completed. Camera QR scanning arrives
-  with the native build.
+  after you confirm the payment completed.
+- **Scan & Pay** — camera QR scanner (Dashboard Scan tile, More sheet,
+  and the Scan & Pay button on the Pay screen). Web uses the rear
+  camera via getUserMedia with BarcodeDetector/jsQR decoding plus
+  scan-from-photo; native uses expo-camera. A scanned UPI QR fills
+  payee/amount/note exactly like pasting its text, then Pay opens the
+  "Pay with" app picker. Non-UPI QRs show an honest message with a
+  paste fallback; camera permission is asked only when scanning.
 - **Profile & settings** — edit name, English/മലയാളം key labels,
   4-digit PIN app lock, reminders toggle, Haptics toggle,
   premium plan toggle, reset data, OneGuy promo.
@@ -155,7 +161,6 @@ they do not run in Expo Go.
 
 ## Roadmap
 
-- Camera QR scanning for UPI payments (native build), home-screen
-  widgets (native build), Android GPay/PhonePe
+- Home-screen widgets (native build), Android GPay/PhonePe
   notification auto-popup, iOS share-sheet OCR
 - Native speech-to-text, Supabase sync/backup, family shared hisab
