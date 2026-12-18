@@ -2,8 +2,10 @@
 
 **Hisu keeps your hisab.**
 
-Hisu is the lime rounded-square face from the Hisab app icon: one dot
-eyes (both always open — no wink), rosy blush cheeks, and a sweet smile that curls up like the leg of ₹.
+Hisu is the lime rounded-square mascot: big glossy eyes (both
+always open — no wink), rosy blush cheeks, and a clean
+simple smile. NO black curl/loop/hook mark near the mouth in any
+pose (Muzammil, 18 Dec 2026).
 He is Hisab's money buddy — the friendly face of "India's happiest
 hisab". The interface is built point-to-point around him (Muzammil's
 mockup, 18 Dec 2026): dashboard, udhaar empty state and payment
@@ -11,7 +13,7 @@ success all star Hisu.
 
 ## Personality
 
-- Cheeky money buddy. Winks at udhaar, celebrates saves, worries
+- Cheeky money buddy. Smiles at udhaar, celebrates saves, worries
   before you do about bills.
 - Short, sweet lines. Never shames the user, never guilt-trips.
 - Every line is driven by real local data (over budget, bill due,
@@ -21,11 +23,11 @@ success all star Hisu.
 
 | Expression | Look | Used for |
 |---|---|---|
-| `happy` | Both big glossy eyes open + blush + sweet rupee-curl smile | Meet Hisu card, Pay UPI, Profile, reminders |
-| `celebrating` | Arc eyes, open smile, arms up (`arms` prop) | Payment/save success screen, goal complete, under budget |
+| `happy` | Both big glossy eyes open + blush + clean simple smile (no mouth curl) | Meet Hisu card, Pay UPI, Profile, reminders |
+| `celebrating` | Both eyes open, clean smile, arms up + confetti (`arms` prop) | Payment/save success screen, goal complete, under budget |
 | `worried` | Raised brows, wavy mouth, sweat drop | Over budget, bill due, wrong PIN |
-| `sleeping` | Closed arc eyes, blush, zzz | Empty states, loading, PIN lock idle |
-| `thinking` | Wink + light bulb | Insight moments |
+| `sleeping` | Sleepy open heavy-lidded eyes, yawn, blush, zzz | Empty states, loading, PIN lock idle |
+| `thinking` | Both eyes open, hand on chin + light bulb | Insight moments |
 
 ## Placement rules
 
@@ -47,7 +49,8 @@ success all star Hisu.
   gentle humour, short lines.
 - Don't: emojis in UI, fake data, shame copy, sound effects,
   gradients in UI, multiple mascots competing on one screen, changing
-  the face DNA (both eyes open, blush, rupee-curl smile).
+  the face DNA (both eyes open, blush, clean simple smile —
+  never a black curl/loop/hook mark near the mouth).
 
 ## Marketing angles
 
