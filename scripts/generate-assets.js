@@ -12,20 +12,61 @@ const soundsDir = path.join(root, 'assets', 'sounds');
 const assetsDir = path.join(root, 'assets');
 fs.mkdirSync(soundsDir, { recursive: true });
 
-// ---------- WAV sounds: soft sine envelopes, subtle and premium ----------
+// ---------- WAV sounds: premium, soft, classy ----------
+// Warm triangle-ish tones (sine + a whisper of 2nd/3rd harmonic),
+// slow raised-cosine attacks so nothing clicks or beeps, gentle
+// exponential decays, low master level. Think Apple Pay / super.money:
+// a soft tick, a warm two-note chime, a subtle pop. No harsh buzzes.
 function wavBuffer(notes, sampleRate = 44100) {
-  const totalDur = Math.max(...notes.map((n) => n.start + n.dur));
+  const totalDur = Math.max(...notes.map((n) => n.start + n.dur)) + 0.02;
   const samples = Math.ceil(totalDur * sampleRate);
-  const data = new Int16Array(samples);
+  const mix = new Float64Array(samples);
   for (const n of notes) {
     const start = Math.floor(n.start * sampleRate);
     const len = Math.floor(n.dur * sampleRate);
+    const attack = n.attack ?? 0.012; // seconds of smooth fade-in
+    const decay = n.decay ?? 16; // exponential decay rate
+    let phase = 0;
+    let lp = 0; // one-pole lowpass state for noise whooshes
     for (let i = 0; i < len && start + i < samples; i++) {
       const t = i / sampleRate;
-      const env = Math.exp(-t * (n.decay || 18)) * Math.min(1, t * 220);
-      const v = Math.sin(2 * Math.PI * n.freq * t) * env * (n.gain || 0.5);
-      data[start + i] += Math.max(-1, Math.min(1, v)) * 32767;
+      const attackEnv =
+        t < attack ? 0.5 - 0.5 * Math.cos((Math.PI * t) / attack) : 1;
+      const env = attackEnv * Math.exp(-Math.max(0, t - attack) * decay);
+      let v;
+      if (n.noise) {
+        // Filtered noise swell: a soft whoosh, never hiss.
+        const white = Math.random() * 2 - 1;
+        const a = 1 - Math.exp((-2 * Math.PI * (n.cutoff ?? 900)) / sampleRate);
+        lp += a * (white - lp);
+        v = lp * env * (n.gain ?? 0.1);
+      } else {
+        const freq = n.freqEnd
+          ? n.freq + (n.freqEnd - n.freq) * Math.min(1, t / n.dur)
+          : n.freq;
+        phase += (2 * Math.PI * freq) / sampleRate;
+        // Triangle-ish warmth: fundamental + soft harmonics, rolled off.
+        v =
+          (Math.sin(phase) +
+            0.18 * Math.sin(2 * phase) +
+            0.06 * Math.sin(3 * phase)) *
+          env *
+          (n.gain ?? 0.2);
+      }
+      mix[start + i] += v;
     }
+  }
+  // Soft-clip and normalise to a low, premium master level; fade the
+  // last 6ms to absolute silence so playback never clicks off.
+  let peak = 0;
+  for (const v of mix) peak = Math.max(peak, Math.abs(Math.tanh(v)));
+  const master = peak > 0 ? Math.min(1, 0.42 / peak) : 1;
+  const fade = Math.floor(0.006 * sampleRate);
+  const data = new Int16Array(samples);
+  for (let i = 0; i < samples; i++) {
+    let v = Math.tanh(mix[i]) * master;
+    if (i > samples - fade) v *= (samples - i) / fade;
+    data[i] = Math.round(Math.max(-1, Math.min(1, v)) * 32767);
   }
   const buf = Buffer.alloc(44 + data.length * 2);
   buf.write('RIFF', 0); buf.writeUInt32LE(36 + data.length * 2, 4);
@@ -40,19 +81,25 @@ function wavBuffer(notes, sampleRate = 44100) {
 }
 
 const sounds = {
-  tap: [{ freq: 880, start: 0, dur: 0.09, decay: 42, gain: 0.32 }],
-  tick: [{ freq: 1320, start: 0, dur: 0.05, decay: 60, gain: 0.22 }],
+  // Nav tab: a soft, low wooden tick.
+  tap: [{ freq: 523.25, start: 0, dur: 0.09, attack: 0.008, decay: 34, gain: 0.2 }],
+  // Keypad: even softer, shorter tick.
+  tick: [{ freq: 698.46, start: 0, dur: 0.06, attack: 0.006, decay: 48, gain: 0.13 }],
+  // Chips / segmented / toggle: gentle two-step lift.
   toggle: [
-    { freq: 660, start: 0, dur: 0.08, decay: 34, gain: 0.3 },
-    { freq: 990, start: 0.045, dur: 0.1, decay: 30, gain: 0.3 },
+    { freq: 587.33, start: 0, dur: 0.1, attack: 0.01, decay: 30, gain: 0.15 },
+    { freq: 880, start: 0.05, dur: 0.12, attack: 0.012, decay: 26, gain: 0.14 },
   ],
+  // Centre Add: subtle pop-whoosh, pitch gliding up under filtered air.
   open: [
-    { freq: 523.25, start: 0, dur: 0.16, decay: 16, gain: 0.34 },
-    { freq: 783.99, start: 0.07, dur: 0.2, decay: 14, gain: 0.32 },
+    { freq: 392, freqEnd: 659.25, start: 0, dur: 0.18, attack: 0.02, decay: 15, gain: 0.2 },
+    { noise: true, cutoff: 750, start: 0, dur: 0.16, attack: 0.045, decay: 18, gain: 0.16 },
   ],
+  // Save success: warm E6 -> A6 chime, soft attack, long gentle tail.
   success: [
-    { freq: 659.25, start: 0, dur: 0.18, decay: 14, gain: 0.36 },
-    { freq: 987.77, start: 0.09, dur: 0.26, decay: 11, gain: 0.36 },
+    { freq: 1318.51, start: 0, dur: 0.16, attack: 0.014, decay: 17, gain: 0.16 },
+    { freq: 1760, start: 0.08, dur: 0.17, attack: 0.016, decay: 15, gain: 0.15 },
+    { freq: 659.25, start: 0.08, dur: 0.17, attack: 0.02, decay: 15, gain: 0.07 },
   ],
 };
 for (const [name, notes] of Object.entries(sounds)) {

@@ -62,7 +62,10 @@ function play(name: SoundName, volume: number) {
       players[name] = player;
     }
     player.volume = volume;
-    void player.seekTo(0).then(() => player?.play());
+    // Seek and play in the same user-gesture turn so web audio
+    // (Safari especially) is allowed to start.
+    void player.seekTo(0);
+    player.play();
   } catch {
     // ignore audio failures (e.g. web, silent hardware)
   }
@@ -77,33 +80,33 @@ export const feedback = {
   /** Nav tab tap: light impact + very soft tap. */
   tab() {
     haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
-    play('tap', 0.5);
+    play('tap', 0.35);
   },
   /** Category chips / segmented controls: selection haptic + toggle sound. */
   select() {
     haptic(() => Haptics.selectionAsync());
-    play('toggle', 0.55);
+    play('toggle', 0.35);
   },
-  /** Centre Add button: medium impact + soft open chime. */
+  /** Centre Add button: light impact + soft pop-whoosh. */
   addOpen() {
-    haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
-    play('open', 0.7);
+    haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
+    play('open', 0.5);
   },
   /** Keypad taps: light haptic + very soft tick. */
   keypad() {
     haptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
-    play('tick', 0.45);
+    play('tick', 0.3);
   },
   /** Save Expense: success notification haptic + success chime. */
   success() {
     haptic(() =>
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
     );
-    play('success', 0.85);
+    play('success', 0.6);
   },
   /** Toggle switch itself. */
   toggle() {
     haptic(() => Haptics.selectionAsync());
-    play('toggle', 0.6);
+    play('toggle', 0.4);
   },
 };
