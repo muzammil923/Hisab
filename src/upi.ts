@@ -1,8 +1,9 @@
 /**
  * UPI Intent helpers (Level 1 payments).
  *
- * Hisab builds a standard upi://pay link and hands it to the user's
- * UPI app (GPay / PhonePe / Paytm), where the PIN is entered. Hisab
+ * Hisab builds a standard upi://pay link and hands it to the UPI app
+ * the user picks in the "Pay with" sheet (never silently to the phone's
+ * default UPI app), where the PIN is entered. Hisab
  * never sees or asks for the PIN, and UPI intent gives no reliable
  * success callback — the user confirms completion in Hisab afterwards.
  */
@@ -66,4 +67,65 @@ export function parseUpiPayload(
   } catch {
     return null;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* UPI app picker                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Apps offered in the "Pay with" popup. Tapping Pay ALWAYS shows this
+ * picker first (Muzammil's explicit ask) instead of redirecting to the
+ * phone's default UPI app. Each app is opened through its own UPI
+ * scheme prefix with the same pa/pn/am/cu/tn parameters as the generic
+ * upi://pay link; prefixes follow the published UPI intent conventions
+ * (Juspay / Solidgate / Adyen scheme tables). `prefixes` are tried in
+ * order, then the generic upi://pay link as a final fallback.
+ */
+export interface UpiApp {
+  id: string;
+  name: string;
+  /** Short brand mark shown in the picker tile. */
+  mark: string;
+  /** Tile background / mark colours (brand colours). */
+  bg: string;
+  fg: string;
+  /** Ionicons glyph instead of a text mark, when one fits. */
+  icon?: string;
+  /** Scheme prefixes, e.g. 'tez://upi/pay', tried in order. */
+  prefixes: string[];
+}
+
+export const UPI_APPS: UpiApp[] = [
+  { id: 'gpay', name: 'Google Pay', mark: 'G', bg: '#FFFFFF', fg: '#4285F4', prefixes: ['tez://upi/pay', 'gpay://upi/pay'] },
+  { id: 'phonepe', name: 'PhonePe', mark: 'Pe', bg: '#5F259F', fg: '#FFFFFF', prefixes: ['phonepe://pay', 'phonepe://upi/pay'] },
+  { id: 'paytm', name: 'Paytm', mark: 'paytm', bg: '#FFFFFF', fg: '#00B9F1', prefixes: ['paytmmp://pay', 'paytmmp://upi/pay'] },
+  { id: 'whatsapp', name: 'WhatsApp Pay', mark: '', bg: '#25D366', fg: '#FFFFFF', icon: 'logo-whatsapp', prefixes: ['whatsapp-consumer://upi/pay', 'whatsapp://pay'] },
+  { id: 'bhim', name: 'BHIM UPI', mark: '₹', bg: '#FFFFFF', fg: '#E87722', prefixes: ['bhim://upi/pay', 'bhim://pay'] },
+  { id: 'amazonpay', name: 'Amazon Pay', mark: 'a', bg: '#FF9900', fg: '#131921', prefixes: ['amazonpay://upi/pay'] },
+  { id: 'cred', name: 'CRED', mark: 'CRED', bg: '#17161B', fg: '#FFFFFF', prefixes: ['credpay://upi/pay'] },
+  { id: 'other', name: 'Other UPI app', mark: '', bg: '#DAD9FB', fg: '#17161B', icon: 'apps-outline', prefixes: ['upi://pay'] },
+];
+
+export const UPI_APP_IDS = UPI_APPS.map((a) => a.id);
+
+export function upiAppById(id: string | undefined): UpiApp | undefined {
+  return UPI_APPS.find((a) => a.id === id);
+}
+
+/** Picker order: last-used app first, the rest in their usual order. */
+export function orderedUpiApps(lastAppId: string | undefined): UpiApp[] {
+  const last = upiAppById(lastAppId);
+  if (!last) return UPI_APPS;
+  return [last, ...UPI_APPS.filter((a) => a.id !== last.id)];
+}
+
+/** App-specific payment URLs for one app, most-preferred first. */
+export function buildUpiAppUrls(
+  app: UpiApp,
+  input: { upiId: string; payeeName?: string; amount?: number; note?: string },
+): string[] {
+  const generic = buildUpiUrl(input);
+  const query = generic.slice(generic.indexOf('?'));
+  return app.prefixes.map((prefix) => `${prefix}${query}`);
 }

@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
+import { UPI_APP_IDS } from './upi';
 import React, {
   createContext,
   useCallback,
@@ -140,6 +141,12 @@ export interface Settings {
   ownUpiId?: string;
   /** Last account an entry was saved to; Add/Pay default to it silently. */
   lastAccountId?: string;
+  /**
+   * Last UPI app chosen in the "Pay with" picker. Shown first with a
+   * "Last used" tag — the picker still always appears; Hisab never
+   * redirects straight to a default payment app.
+   */
+  lastUpiApp?: string;
   /** First-run setup prompt (name + UPI ID) was dismissed. */
   setupDismissed?: boolean;
   /** Onboarding (welcome → problem → income) completed. */
@@ -654,6 +661,10 @@ function normalizeData(raw: unknown): HisabData | null {
         : {}),
       ...(optStr(settings.lastAccountId)
         ? { lastAccountId: optStr(settings.lastAccountId) }
+        : {}),
+      ...(optStr(settings.lastUpiApp) &&
+      UPI_APP_IDS.includes(optStr(settings.lastUpiApp) as string)
+        ? { lastUpiApp: optStr(settings.lastUpiApp) }
         : {}),
       ...(settings.setupDismissed === true ? { setupDismissed: true } : {}),
       // Backward compatible: data saved before onboarding existed.

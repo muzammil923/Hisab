@@ -89,8 +89,12 @@ text-only.
   paste a UPI QR payload to auto-fill. Udhaar "I owe" entries and due
   bills get Pay via UPI buttons; udhaar owed to you and pending income
   get Request via UPI (shareable link/QR using your own UPI ID from
-  Profile). Hisab never asks for a UPI PIN, and because UPI intent has
-  no reliable success callback, the expense/settlement is logged only
+  Profile). Tapping Pay always opens a **"Pay with" app picker**
+  (Google Pay, PhonePe, Paytm, WhatsApp Pay, BHIM, Amazon Pay, CRED or
+  another UPI app, last-used first) instead of redirecting to the
+  phone's default payment app; the chosen app opens via its own UPI
+  scheme with a generic-link fallback. Hisab never asks for a UPI PIN,
+  and because UPI intent has no reliable success callback, the expense/settlement is logged only
   after you confirm the payment completed. Camera QR scanning arrives
   with the native build.
 - **Profile & settings** — edit name, English/മലയാളം key labels,

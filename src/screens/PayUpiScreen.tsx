@@ -19,13 +19,23 @@ import { ScreenHeader } from '../components/ui';
 import { feedback } from '../feedback';
 import { useHisab } from '../store';
 import { colors, formatINR } from '../theme';
-import { buildUpiUrl, isValidUpiId, parseUpiPayload, type UpiPayRequest } from '../upi';
+import {
+  buildUpiAppUrls,
+  buildUpiUrl,
+  isValidUpiId,
+  orderedUpiApps,
+  parseUpiPayload,
+  type UpiApp,
+  type UpiPayRequest,
+} from '../upi';
 
 /**
  * Pay via UPI (Level 1 — UPI Intent).
- * Builds a upi://pay link and opens the user's UPI app prefilled;
- * the PIN is entered only there. UPI intent has no reliable success
- * callback, so Hisab asks the user to confirm before logging anything.
+ * Tapping Pay always opens the "Pay with" app picker first — Hisab
+ * never redirects straight to the phone's default UPI app. The chosen
+ * app opens prefilled via its own UPI scheme; the PIN is entered only
+ * there. UPI intent has no reliable success callback, so Hisab asks
+ * the user to confirm before logging anything.
  */
 export function PayUpiScreen({
   request,
@@ -41,6 +51,7 @@ export function PayUpiScreen({
     recordUpiPayment,
     recordUdhaarUpiPayment,
     recordBillUpiPayment,
+    updateSettings,
   } = useHisab();
 
   const [upiId, setUpiId] = useState(request.upiId ?? '');
@@ -67,6 +78,9 @@ export function PayUpiScreen({
     request.categoryId ?? 'other',
   );
   const [confirming, setConfirming] = useState(false);
+  const [pickingApp, setPickingApp] = useState(false);
+  const [chosenApp, setChosenApp] = useState<UpiApp | null>(null);
+  const [pickerError, setPickerError] = useState('');
   const [copied, setCopied] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
   const [success, setSuccess] = useState<SuccessInfo | null>(null);
@@ -107,18 +121,55 @@ export function PayUpiScreen({
     setUpiId(text.trim());
   };
 
-  const openUpiApp = async () => {
+  // Tapping Pay ALWAYS shows the app picker — never a silent redirect
+  // to the phone's default UPI app (e.g. WhatsApp).
+  const openAppPicker = () => {
     if (!canPay) return;
     feedback.addOpen();
     setOpenFailed(false);
-    try {
-      await Linking.openURL(upiUrl);
-    } catch {
-      // No UPI app handled the link (common on desktop web preview).
-      setOpenFailed(true);
+    setPickerError('');
+    setPickingApp(true);
+  };
+
+  const payWithApp = async (app: UpiApp) => {
+    feedback.select();
+    setChosenApp(app);
+    setPickerError('');
+    // Remember for next time (shown first, "Last used") — the picker
+    // still appears on every payment.
+    updateSettings({ lastUpiApp: app.id });
+
+    const urls = buildUpiAppUrls(app, {
+      upiId,
+      payeeName,
+      amount,
+      note,
+    });
+    // Final fallback: the generic link, unless that is what we tried.
+    if (app.id !== 'other') urls.push(upiUrl);
+
+    for (const url of urls) {
+      try {
+        if (Platform.OS !== 'web') {
+          const canOpen = await Linking.canOpenURL(url).catch(() => false);
+          if (!canOpen) continue;
+        }
+        await Linking.openURL(url);
+        setPickingApp(false);
+        // Intent gives no success callback — ask on return.
+        setConfirming(true);
+        return;
+      } catch {
+        // App not installed / scheme unhandled: try the next prefix,
+        // then the generic link.
+      }
     }
-    // Either way, ask the user — intent gives no success callback.
-    setConfirming(true);
+    // Nothing opened: stay in the picker with an honest message and
+    // working alternatives (another app, copy link, QR below).
+    setPickerError(
+      `${app.name} could not be opened on this device. Pick another app, or copy the payment link / scan the QR on the previous screen.`,
+    );
+    setOpenFailed(true);
   };
 
   const copyLink = async () => {
@@ -180,7 +231,7 @@ export function PayUpiScreen({
     >
       <ScreenHeader
         title="Pay via UPI"
-        subtitle="Opens your UPI app, amount pre-filled"
+        subtitle="Pick your UPI app, amount pre-filled"
         right={
           <Pressable
             style={styles.backBtn}
@@ -271,12 +322,12 @@ export function PayUpiScreen({
           validAmount ? `Pay ${formatINR(amount)} via UPI` : 'Pay via UPI'
         }
         disabled={!canPay}
-        onPress={() => void openUpiApp()}
+        onPress={openAppPicker}
       />
       {openFailed ? (
         <Text style={styles.hint}>
-          No UPI app opened on this device. Scan the QR below with GPay,
-          PhonePe or Paytm, or copy the payment link.
+          No UPI app opened on this device. Tap Pay and pick another
+          app, scan the QR below, or copy the payment link.
         </Text>
       ) : null}
 
@@ -350,6 +401,80 @@ export function PayUpiScreen({
         UPI ID or QR text above, or show the QR to be scanned.
       </Text>
 
+
+      <SheetModal
+        visible={pickingApp}
+        title="Pay with"
+        onClose={() => setPickingApp(false)}
+      >
+        <View style={styles.pickerHead}>
+          <Mascot size={34} />
+          <Text style={styles.pickerSub}>
+            {validAmount ? formatINR(amount) : ''} to{' '}
+            {payeeName.trim() || upiId.toLowerCase()} — choose the app you
+            want to pay from. PIN is entered only in that app.
+          </Text>
+        </View>
+        <View style={styles.appGrid}>
+          {orderedUpiApps(data.settings.lastUpiApp).map((app) => {
+            const lastUsed = data.settings.lastUpiApp === app.id;
+            return (
+              <Pressable
+                key={app.id}
+                style={styles.appTile}
+                onPress={() => void payWithApp(app)}
+                accessibilityLabel={`Pay with ${app.name}`}
+              >
+                <View
+                  style={[
+                    styles.appIcon,
+                    { backgroundColor: app.bg },
+                    app.bg === '#FFFFFF' && styles.appIconBorder,
+                  ]}
+                >
+                  {app.icon ? (
+                    <Ionicons
+                      name={app.icon as never}
+                      size={26}
+                      color={app.fg}
+                    />
+                  ) : (
+                    <Text
+                      style={[
+                        styles.appMark,
+                        { color: app.fg },
+                        app.mark.length > 2 && styles.appMarkSmall,
+                      ]}
+                    >
+                      {app.mark}
+                    </Text>
+                  )}
+                </View>
+                <Text style={styles.appName} numberOfLines={2}>
+                  {app.name}
+                </Text>
+                {lastUsed ? (
+                  <View style={styles.lastUsedTag}>
+                    <Text style={styles.lastUsedText}>Last used</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+            );
+          })}
+        </View>
+        {pickerError ? <Text style={styles.pickerError}>{pickerError}</Text> : null}
+        <Pressable style={styles.copyBtn} onPress={() => void copyLink()}>
+          <Ionicons
+            name={copied ? 'checkmark' : 'copy-outline'}
+            size={16}
+            color={colors.ink}
+          />
+          <Text style={styles.copyText}>
+            {copied ? 'Link copied' : 'Copy payment link instead'}
+          </Text>
+        </Pressable>
+      </SheetModal>
+
       <SheetModal
         visible={confirming}
         title="Payment completed?"
@@ -358,7 +483,8 @@ export function PayUpiScreen({
         <Text style={styles.confirmText}>
           Did the {validAmount ? formatINR(amount) : ''} payment to{' '}
           {payeeName.trim() || upiId.toLowerCase()} go through in your UPI
-          app? Hisab cannot check this automatically, so nothing is logged
+          app{chosenApp ? ` (${chosenApp.name})` : ''}? Hisab cannot check
+          this automatically, so nothing is logged
           until you confirm.
         </Text>
         <PrimaryButton label="Yes, payment done" onPress={confirmPaid} />
@@ -594,6 +720,65 @@ const styles = StyleSheet.create({
     color: colors.faint,
     lineHeight: 17,
     marginTop: 18,
+  },
+  pickerHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 16,
+  },
+  pickerSub: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    lineHeight: 18,
+    color: colors.muted,
+  },
+  appGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: 18,
+  },
+  appTile: {
+    width: '25%',
+    alignItems: 'center',
+    paddingHorizontal: 2,
+  },
+  appIcon: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  appIconBorder: {
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  appMark: { fontSize: 22, fontWeight: '900' },
+  appMarkSmall: { fontSize: 13, letterSpacing: 0.2 },
+  appName: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.text,
+    textAlign: 'center',
+    marginTop: 7,
+    lineHeight: 14,
+  },
+  lastUsedTag: {
+    backgroundColor: colors.paleLime,
+    borderRadius: 999,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    marginTop: 4,
+  },
+  lastUsedText: { fontSize: 9, fontWeight: '800', color: colors.ink },
+  pickerError: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.red,
+    lineHeight: 17,
+    marginTop: 16,
   },
   confirmText: {
     fontSize: 14,

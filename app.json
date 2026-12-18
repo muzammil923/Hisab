@@ -1,1 +1,85 @@
-{"expo":{"android":{"adaptiveIcon":{"backgroundColor":"#B9E62E","backgroundImage":"./assets/android-icon-background.png","foregroundImage":"./assets/android-icon-foreground.png","monochromeImage":"./assets/android-icon-monochrome.png"},"package":"in.oneguy.hisab","predictiveBackGestureEnabled":false},"icon":"./assets/icon.png","ios":{"bundleIdentifier":"in.oneguy.hisab","supportsTablet":true},"name":"Hisab","orientation":"portrait","plugins":["expo-sharing"],"scheme":"hisab","slug":"hisab","splash":{"backgroundColor":"#B9E62E","image":"./assets/splash-icon.png","resizeMode":"contain"},"userInterfaceStyle":"light","version":"1.0.0","web":{"backgroundColor":"#B9E62E","favicon":"./assets/favicon.png","name":"Hisab","themeColor":"#B9E62E"}}}
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#B9E62E",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "package": "in.oneguy.hisab",
+      "predictiveBackGestureEnabled": false,
+      "queries": [
+        {
+          "scheme": "tez"
+        },
+        {
+          "scheme": "gpay"
+        },
+        {
+          "scheme": "phonepe"
+        },
+        {
+          "scheme": "paytmmp"
+        },
+        {
+          "scheme": "whatsapp"
+        },
+        {
+          "scheme": "whatsapp-consumer"
+        },
+        {
+          "scheme": "bhim"
+        },
+        {
+          "scheme": "amazonpay"
+        },
+        {
+          "scheme": "credpay"
+        },
+        {
+          "scheme": "upi"
+        }
+      ]
+    },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "in.oneguy.hisab",
+      "supportsTablet": true,
+      "infoPlist": {
+        "LSApplicationQueriesSchemes": [
+          "tez",
+          "gpay",
+          "phonepe",
+          "paytmmp",
+          "whatsapp",
+          "whatsapp-consumer",
+          "bhim",
+          "amazonpay",
+          "credpay",
+          "upi"
+        ]
+      }
+    },
+    "name": "Hisab",
+    "orientation": "portrait",
+    "plugins": [
+      "expo-sharing"
+    ],
+    "scheme": "hisab",
+    "slug": "hisab",
+    "splash": {
+      "backgroundColor": "#B9E62E",
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain"
+    },
+    "userInterfaceStyle": "light",
+    "version": "1.0.0",
+    "web": {
+      "backgroundColor": "#B9E62E",
+      "favicon": "./assets/favicon.png",
+      "name": "Hisab",
+      "themeColor": "#B9E62E"
+    }
+  }
+}
