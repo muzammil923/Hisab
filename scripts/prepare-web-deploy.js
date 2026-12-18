@@ -103,8 +103,11 @@ fs.writeFileSync(path.join(out, 'index.html'), index);
 const manifest = {
   name: 'Hisab',
   short_name: 'Hisab',
+  id: '/',
   start_url: '/',
+  scope: '/',
   display: 'standalone',
+  display_override: ['standalone', 'minimal-ui'],
   background_color: '#B9E62E',
   theme_color: '#B9E62E',
   icons: [

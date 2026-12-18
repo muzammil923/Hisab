@@ -90,18 +90,34 @@ text-only.
   bills get Pay via UPI buttons; udhaar owed to you and pending income
   get Request via UPI (shareable link/QR using your own UPI ID from
   Profile). Tapping Pay always opens a **"Pay with" app picker**
-  (Google Pay, PhonePe, Paytm, WhatsApp Pay, BHIM, Amazon Pay, CRED or
-  another UPI app, last-used first) instead of redirecting to the
+  (BHIM, Paytm, WhatsApp Pay, Amazon Pay, CRED, Google Pay, PhonePe or
+  another UPI app) instead of redirecting to the
   phone's default payment app; the chosen app opens via its own UPI
-  scheme with a generic-link fallback. Hisab never asks for a UPI PIN,
+  scheme with a generic-link fallback. Scanned/pasted QR payloads are
+  preserved **verbatim** (merchant `mc`/`tr`/`mode`/`sign` params
+  intact; only a user-edited amount is patched in, signed payloads
+  never modified), and person-to-person links use strict encoding
+  (`%20`, unencoded `@`, no invented merchant params). Hisab never asks for a UPI PIN,
   and because UPI intent has no reliable success callback, the expense/settlement is logged only
   after you confirm the payment completed.
 - **Scan & Pay** — camera QR scanner (Dashboard Scan tile, More sheet,
   and the Scan & Pay button on the Pay screen). Web uses the rear
   camera via getUserMedia with BarcodeDetector/jsQR decoding plus
   scan-from-photo; native uses expo-camera. A scanned UPI QR fills
-  payee/amount/note exactly like pasting its text, then Pay opens the
-  "Pay with" app picker. Non-UPI QRs show an honest message with a
+  payee/amount/note exactly like pasting its text — and the original
+  QR payload is kept verbatim for the payment redirect — then Pay
+  opens the "Pay with" app picker.
+
+  **Honest UPI limit:** PhonePe and Google Pay block browser-launched
+  payments to *personal* UPI IDs (anti-fraud policy) and decline with
+  "declined for security reasons" even when every field is correct;
+  no link format fixes that. Hisab therefore recommends BHIM/Paytm/
+  WhatsApp first in the picker for one-tap redirect from the web
+  preview, keeps PhonePe/GPay available with a warning note, and
+  preserves merchant QR payloads so shop scan-and-pay carries its
+  verification params. The reliable long-term route for personal
+  payments is the native app build (app-to-app intent), and for
+  merchant collection a payment gateway's signed intent. Non-UPI QRs show an honest message with a
   paste fallback; camera permission is asked only when scanning.
 - **Profile & settings** — edit name, English/മലയാളം key labels,
   4-digit PIN app lock, reminders toggle, Haptics toggle,

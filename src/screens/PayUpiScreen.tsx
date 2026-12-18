@@ -86,6 +86,11 @@ export function PayUpiScreen({
   const [openFailed, setOpenFailed] = useState(false);
   const [success, setSuccess] = useState<SuccessInfo | null>(null);
   const [scanning, setScanning] = useState(!!request.autoScan);
+  // Original scanned/pasted QR payload, preserved verbatim so merchant
+  // verification params (mc/tr/mode/sign) survive into the payment app.
+  // Rebuilding the link from parsed fields strips them and UPI apps
+  // decline. Cleared if the user manually changes the payee.
+  const [rawPayload, setRawPayload] = useState<string | undefined>(undefined);
 
   const amount = Number(amountText.replace(/,/g, ''));
   const validId = isValidUpiId(upiId);
@@ -105,9 +110,10 @@ export function PayUpiScreen({
             payeeName,
             amount: validAmount ? amount : undefined,
             note,
+            rawPayload,
           })
         : '',
-    [validId, upiId, payeeName, validAmount, amount, note],
+    [validId, upiId, payeeName, validAmount, amount, note, rawPayload],
   );
 
   const expenseCategories = data.categories.filter(
@@ -118,6 +124,7 @@ export function PayUpiScreen({
     // Pasting a full UPI QR payload fills every field it carries.
     const parsed = parseUpiPayload(text);
     if (parsed && text.trim().toLowerCase().startsWith('upi://')) {
+      setRawPayload(parsed.rawPayload);
       setUpiId(parsed.upiId);
       if (parsed.payeeName) setPayeeName(parsed.payeeName);
       if (parsed.amount) setAmountText(String(parsed.amount));
@@ -125,6 +132,8 @@ export function PayUpiScreen({
       feedback.select();
       return;
     }
+    // Manual payee edit: the scanned payload no longer matches.
+    setRawPayload(undefined);
     setUpiId(text.trim());
   };
 
@@ -135,6 +144,7 @@ export function PayUpiScreen({
     const parsed = parseUpiPayload(raw);
     setScanning(false);
     if (!parsed) return;
+    setRawPayload(parsed.rawPayload);
     setUpiId(parsed.upiId);
     if (parsed.payeeName) setPayeeName(parsed.payeeName);
     if (parsed.amount) setAmountText(String(parsed.amount));
@@ -164,6 +174,7 @@ export function PayUpiScreen({
       payeeName,
       amount,
       note,
+      rawPayload,
     });
     // Final fallback: the generic link, unless that is what we tried.
     if (app.id !== 'other') urls.push(upiUrl);
@@ -418,6 +429,7 @@ export function PayUpiScreen({
                 ]}
                 onPress={() => {
                   feedback.select();
+                  setRawPayload(undefined);
                   setUpiId(payee.upiId);
                   if (payee.name) setPayeeName(payee.name);
                   if (payee.lastAmount) {
@@ -468,8 +480,9 @@ export function PayUpiScreen({
           <Mascot size={34} />
           <Text style={styles.pickerSub}>
             {validAmount ? formatINR(amount) : ''} to{' '}
-            {payeeName.trim() || upiId.toLowerCase()} — choose the app you
-            want to pay from. PIN is entered only in that app.
+            {payeeName.trim() || upiId.toLowerCase()} — tap an app and it
+            opens ready to pay. BHIM/Paytm work best from the browser.
+            PIN is entered only in that app.
           </Text>
         </View>
         <View style={styles.appGrid}>
@@ -514,6 +527,8 @@ export function PayUpiScreen({
                   <View style={styles.lastUsedTag}>
                     <Text style={styles.lastUsedText}>Last used</Text>
                   </View>
+                ) : app.note ? (
+                  <Text style={styles.appNote}>{app.note}</Text>
                 ) : null}
               </Pressable>
             );
@@ -874,6 +889,14 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   lastUsedText: { fontSize: 9, fontWeight: '800', color: colors.ink },
+  appNote: {
+    fontSize: 8.5,
+    fontWeight: '600',
+    color: colors.faint,
+    textAlign: 'center',
+    marginTop: 4,
+    lineHeight: 11,
+  },
   pickerError: {
     fontSize: 12,
     fontWeight: '600',
